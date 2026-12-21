@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'Montserrat';
+  src: url('/fonts/Montserrat-Bold.woff2') format('woff2'),
+       url('/fonts/Montserrat-Bold.woff') format('woff');
+  font-display: swap;
+  unicode-range: U+0000-0024, U+0026-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'CoraMontserra';
+  src: url('/fonts/CoraMontserraVariable.woff2') format('woff2'),
+       url('/fonts/CoraMontserraVariable.woff') format('woff');
+  font-display: swap;
+  unicode-range: U+0000-0024, U+0026-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'DoranFaNum';
+  src: url('/fonts/DoranFaNum-VF.woff2') format('woff2'),
+       url('/fonts/DoranFaNum-VF.woff') format('woff');
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+10E80-10EBF;
+}
+
+@font-face {
+  font-family: 'Estedad';
+  src: url('/fonts/Estedad-FD.woff2') format('woff2'),
+       url('/fonts/Estedad-FD.woff') format('woff');
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+10E80-10EBF;
+}
+
+@layer base {
+  * { border-color: #e5e5ea; }
+
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+  body {
+    font-family: 'CoraMontserra', system-ui, sans-serif;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Montserrat', system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+}
+
+:lang(fa) body, :lang(ar) body,
+[dir="rtl"], [dir="rtl"] body {
+  font-family: 'Estedad', system-ui, sans-serif;
+}
+
+:lang(fa) h1, :lang(fa) h2, :lang(fa) h3, :lang(fa) h4, :lang(fa) h5, :lang(fa) h6,
+:lang(ar) h1, :lang(ar) h2, :lang(ar) h3, :lang(ar) h4, :lang(ar) h5, :lang(ar) h6,
+[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3, [dir="rtl"] h4, [dir="rtl"] h5, [dir="rtl"] h6 {
+  font-family: 'DoranFaNum', system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+/* Crisp CJK typography fallbacks */
+:lang(zh) body, :lang(zh) h1, :lang(zh) h2, :lang(zh) h3 {
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+:lang(ko) body, :lang(ko) h1, :lang(ko) h2, :lang(ko) h3 {
+  font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
+  letter-spacing: 0;
+}
+:lang(ja) body, :lang(ja) h1, :lang(ja) h2, :lang(ja) h3 {
+  font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+input[type="range"] {
+  accent-color: var(--accent);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: fadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+
+@media (max-width: 768px) { .container { padding-left: 1rem; padding-right: 1rem; } }
+@media (max-width: 480px) { .xs\:block { display: block; } .xs\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .sm\:inline { display: inline; } }
+@media (max-width: 640px) { .grid-cols-2 { gap: 0.75rem; } button:active { transform: scale(0.98); } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

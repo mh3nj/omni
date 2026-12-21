@@ -1,0 +1,6 @@
+{
+  "name": "Omni: Life Balance & Universal Health Suite",
+  "description": "Universal offline-first biometric & health intelligence suite with 4 adaptive focus profiles, cross-organ synergy engine, AES-256 local vault, and Theme Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
