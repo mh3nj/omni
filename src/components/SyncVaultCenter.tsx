@@ -404,7 +404,7 @@ export const SyncVaultCenter: React.FC = () => {
               dir="ltr"
               value={pasteCode}
               onChange={(e) => setPasteCode(e.target.value)}
-              placeholder="OMNI1:..."
+              placeholder={t('sync.vault_placeholder')}
               className="flex-1 px-3 py-2 text-xs font-mono rounded-lg"
             />
             <button

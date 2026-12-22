@@ -323,7 +323,7 @@ export default function LabResults() {
                       step='0.1'
                       value={value}
                       onChange={(e) => setValue(e.target.value)}
-                      placeholder='e.g., 6.8'
+                      placeholder={t('lab.value_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg bg-white dark:bg-gray-800'
                     />
                   </div>
@@ -351,7 +351,7 @@ export default function LabResults() {
                       step='0.1'
                       value={normalRangeMin}
                       onChange={(e) => setNormalRangeMin(e.target.value)}
-                      placeholder='e.g., 4.0'
+                      placeholder={t('lab.normal_min_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg bg-white dark:bg-gray-800'
                     />
                   </div>
@@ -365,7 +365,7 @@ export default function LabResults() {
                       step='0.1'
                       value={normalRangeMax}
                       onChange={(e) => setNormalRangeMax(e.target.value)}
-                      placeholder='e.g., 6.0'
+                      placeholder={t('lab.normal_max_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg bg-white dark:bg-gray-800'
                     />
                   </div>

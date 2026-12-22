@@ -436,7 +436,7 @@ export default function SpleenTracker(_props: SpleenTrackerProps) {
                       type="number"
                       value={plateletCount}
                       onChange={(e) => setPlateletCount(e.target.value)}
-                      placeholder="150-400"
+                      placeholder={t('spleen.platelets_placeholder')}
                       className="w-full px-2 py-2 text-sm border rounded-lg"
                     />
                   </div>
@@ -448,7 +448,7 @@ export default function SpleenTracker(_props: SpleenTrackerProps) {
                       type="number"
                       value={whiteBloodCellCount}
                       onChange={(e) => setWhiteBloodCellCount(e.target.value)}
-                      placeholder="4.5-11"
+                      placeholder={t('spleen.wbc_placeholder')}
                       className="w-full px-2 py-2 text-sm border rounded-lg"
                     />
                   </div>
@@ -461,7 +461,7 @@ export default function SpleenTracker(_props: SpleenTrackerProps) {
                       step="0.1"
                       value={hemoglobinLevel}
                       onChange={(e) => setHemoglobinLevel(e.target.value)}
-                      placeholder="12-17"
+                      placeholder={t('spleen.hemoglobin_placeholder')}
                       className="w-full px-2 py-2 text-sm border rounded-lg"
                     />
                   </div>

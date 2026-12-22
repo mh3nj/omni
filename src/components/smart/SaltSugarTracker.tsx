@@ -344,7 +344,7 @@ export default function SaltSugarTracker() {
                     step='0.5'
                     value={salt}
                     onChange={(e) => setSalt(e.target.value)}
-                    placeholder='e.g., 4.5'
+                    placeholder={t('salt_sugar.salt_placeholder')}
                     className='w-full px-3 py-2 text-sm border rounded-lg'
                   />
                 </div>
@@ -358,7 +358,7 @@ export default function SaltSugarTracker() {
                     step='0.5'
                     value={sugar}
                     onChange={(e) => setSugar(e.target.value)}
-                    placeholder='e.g., 20'
+                    placeholder={t('salt_sugar.sugar_placeholder')}
                     className='w-full px-3 py-2 text-sm border rounded-lg'
                   />
                 </div>

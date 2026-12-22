@@ -1,3 +1,4 @@
+import i18n from '../i18n';
 import { decryptData, encryptData, sha256Hex } from './cryptoVault';
 import {
   CORE_DATA_KEYS,
@@ -299,7 +300,7 @@ export async function parseSyncBundle(
 }
 
 export function applySyncMerge(merged: Record<string, unknown>): void {
-  createLocalSnapshot('Pre-Sync Safety Backup');
+  createLocalSnapshot(i18n.t('backup.pre_sync_snapshot', { defaultValue: 'Pre-Sync Safety Backup' }));
   writeLocalDataMap(merged);
 }
 

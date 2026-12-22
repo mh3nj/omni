@@ -333,7 +333,7 @@ export default function CloudBackup() {
             type="email"
             value={emailAddress}
             onChange={(e) => setEmailAddress(e.target.value)}
-            placeholder="your@email.com"
+            placeholder={t('cloud.email_placeholder')}
             className="flex-1 px-3 py-2 text-sm border rounded-lg bg-white dark:bg-gray-800"
             dir="ltr"
           />

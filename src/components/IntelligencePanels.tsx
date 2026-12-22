@@ -560,7 +560,7 @@ export const ExperimentsPanel: React.FC = () => {
                       onClick={() => removeExperiment(ev.experiment.id)}
                       className="px-2 py-1 rounded-lg text-[10px]"
                       style={{ color: 'var(--status-bad-text)' }}
-                      aria-label="Delete experiment"
+                      aria-label={t('intel.delete_experiment')}
                     >
                       <i className="fa-solid fa-trash" />
                     </button>
@@ -752,7 +752,7 @@ export const LabDriftBriefPanel: React.FC = () => {
               className="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold"
               style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
             >
-              {copied ? '✓ Copied' : t('common.copy', { defaultValue: 'Copy' })}
+              {copied ? '✓ ' + t('common.copied', { defaultValue: 'Copied' }) : t('common.copy', { defaultValue: 'Copy' })}
             </button>
             <button
               type="button"

@@ -384,7 +384,7 @@ export default function IntestinesTracker(_props: IntestinesTrackerProps) {
                     type='number'
                     value={frequency}
                     onChange={(e) => setFrequency(e.target.value)}
-                    placeholder='e.g., 1'
+                    placeholder={t('intestines.frequency_placeholder')}
                     className='w-full px-3 py-2 text-sm border rounded-lg'
                   />
                 </div>
@@ -450,7 +450,7 @@ export default function IntestinesTracker(_props: IntestinesTrackerProps) {
                       type='number'
                       value={fiberIntake}
                       onChange={(e) => setFiberIntake(e.target.value)}
-                      placeholder='e.g., 25'
+                      placeholder={t('intestines.fiber_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>
@@ -462,7 +462,7 @@ export default function IntestinesTracker(_props: IntestinesTrackerProps) {
                       type='number'
                       value={waterIntake}
                       onChange={(e) => setWaterIntake(e.target.value)}
-                      placeholder='e.g., 8'
+                      placeholder={t('intestines.water_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>

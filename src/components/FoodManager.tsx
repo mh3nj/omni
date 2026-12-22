@@ -636,7 +636,7 @@ export default function FoodManager() {
                     type='number'
                     value={bloodSugarBefore}
                     onChange={(e) => setBloodSugarBefore(e.target.value)}
-                    placeholder='mg/dL'
+                    placeholder={t('food.blood_sugar_placeholder')}
                     className='w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800'
                   />
                 </div>
@@ -648,7 +648,7 @@ export default function FoodManager() {
                     type='number'
                     value={bloodSugarAfter}
                     onChange={(e) => setBloodSugarAfter(e.target.value)}
-                    placeholder='mg/dL'
+                    placeholder={t('food.blood_sugar_placeholder')}
                     className='w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800'
                   />
                 </div>

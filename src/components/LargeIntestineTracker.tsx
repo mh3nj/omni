@@ -227,16 +227,16 @@ export default function LargeIntestineTracker(_props: LargeIntestineTrackerProps
               <div className="space-y-4">
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">{t('large_intestine.bowel_movements')}</label>
-                  <input type="number" value={bowelMovements} onChange={(e) => setBowelMovements(e.target.value)} placeholder="e.g., 2" min="0" className="w-full px-3 py-2 text-sm border rounded-lg" />
+                  <input type="number" value={bowelMovements} onChange={(e) => setBowelMovements(e.target.value)} placeholder={t('large_intestine.bowel_movements_placeholder')} min="0" className="w-full px-3 py-2 text-sm border rounded-lg" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs text-gray-500 mb-1">{t('large_intestine.fiber_intake')}</label>
-                    <input type="number" value={fiberIntake} onChange={(e) => setFiberIntake(e.target.value)} placeholder="e.g., 25" className="w-full px-3 py-2 text-sm border rounded-lg" />
+                    <input type="number" value={fiberIntake} onChange={(e) => setFiberIntake(e.target.value)} placeholder={t('large_intestine.fiber_placeholder')} className="w-full px-3 py-2 text-sm border rounded-lg" />
                   </div>
                   <div>
                     <label className="block text-xs text-gray-500 mb-1">{t('large_intestine.water_intake')}</label>
-                    <input type="number" value={waterIntake} onChange={(e) => setWaterIntake(e.target.value)} placeholder="e.g., 2000" className="w-full px-3 py-2 text-sm border rounded-lg" />
+                    <input type="number" value={waterIntake} onChange={(e) => setWaterIntake(e.target.value)} placeholder={t('large_intestine.water_placeholder')} className="w-full px-3 py-2 text-sm border rounded-lg" />
                   </div>
                 </div>
                 <div>

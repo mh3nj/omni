@@ -204,7 +204,7 @@ export default function BPTracker(_props: BPTrackerProps) {
                   value={newSystolic}
                   onChange={(e) => setNewSystolic(e.target.value)}
                   className='w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800'
-                  placeholder='e.g., 118'
+                  placeholder={t('blood_pressure.systolic_placeholder')}
                 />
               </div>
               <div>
@@ -216,7 +216,7 @@ export default function BPTracker(_props: BPTrackerProps) {
                   value={newDiastolic}
                   onChange={(e) => setNewDiastolic(e.target.value)}
                   className='w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800'
-                  placeholder='e.g., 78'
+                  placeholder={t('blood_pressure.diastolic_placeholder')}
                 />
               </div>
               <div>
@@ -228,7 +228,7 @@ export default function BPTracker(_props: BPTrackerProps) {
                   value={newPulse}
                   onChange={(e) => setNewPulse(e.target.value)}
                   className='w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800'
-                  placeholder='e.g., 72'
+                  placeholder={t('blood_pressure.pulse_placeholder')}
                 />
               </div>
               <div>

@@ -442,7 +442,7 @@ export default function LungsTracker(_props: LungsTrackerProps) {
                       type='number'
                       value={oxygenSaturation}
                       onChange={(e) => setOxygenSaturation(e.target.value)}
-                      placeholder='e.g., 98'
+                      placeholder={t('lungs.oxygen_placeholder')}
                       min='70'
                       max='100'
                       className='w-full px-3 py-2 text-sm border rounded-lg'
@@ -456,7 +456,7 @@ export default function LungsTracker(_props: LungsTrackerProps) {
                       type='number'
                       value={restingBreathRate}
                       onChange={(e) => setRestingBreathRate(e.target.value)}
-                      placeholder='e.g., 16'
+                      placeholder={t('lungs.resting_breath_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>
@@ -469,7 +469,7 @@ export default function LungsTracker(_props: LungsTrackerProps) {
                     type='number'
                     value={exerciseBreathRate}
                     onChange={(e) => setExerciseBreathRate(e.target.value)}
-                    placeholder='e.g., 28'
+                    placeholder={t('lungs.exercise_breath_placeholder')}
                     className='w-full px-3 py-2 text-sm border rounded-lg'
                   />
                 </div>
@@ -522,7 +522,7 @@ export default function LungsTracker(_props: LungsTrackerProps) {
                     type='number'
                     value={exerciseMinutes}
                     onChange={(e) => setExerciseMinutes(e.target.value)}
-                    placeholder='e.g., 30'
+                    placeholder={t('lungs.exercise_minutes_placeholder')}
                     className='w-full px-3 py-2 text-sm border rounded-lg'
                   />
                 </div>

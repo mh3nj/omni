@@ -459,7 +459,7 @@ export default function SmallIntestineTracker(_props: SmallIntestineTrackerProps
                     type='number'
                     value={mealsPerDay}
                     onChange={(e) => setMealsPerDay(e.target.value)}
-                    placeholder='e.g., 3'
+                    placeholder={t('small_intestine.meals_placeholder')}
                     min='0'
                     max='10'
                     className='w-full px-3 py-2 text-sm border rounded-lg'

@@ -20,6 +20,7 @@ interface SynergyDashboardProps {
 }
 
 const CaffeineDecayChart: React.FC<{ curve: CaffeineCurvePoint[] }> = ({ curve }) => {
+  const { t } = useTranslation();
   if (!curve.length) return null;
   const maxVal = Math.max(100, ...curve.map((p) => p.mgRemaining));
   const w = 320;
@@ -44,7 +45,7 @@ const CaffeineDecayChart: React.FC<{ curve: CaffeineCurvePoint[] }> = ({ curve }
 
   return (
     <div className="pt-1" dir="ltr">
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible" role="img" aria-label="Caffeine decay curve">
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible" role="img" aria-label={t('synergy.caffeine_decay_curve')}>
         <defs>
           <linearGradient id="cafFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />

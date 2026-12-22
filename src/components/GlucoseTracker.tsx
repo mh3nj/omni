@@ -204,7 +204,7 @@ export default function GlucoseTracker(_props: GlucoseTrackerProps) {
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
                   className='w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100'
-                  placeholder='e.g., 118'
+                  placeholder={t('glucose.value_placeholder')}
                   autoFocus
                 />
               </div>
@@ -251,7 +251,7 @@ export default function GlucoseTracker(_props: GlucoseTrackerProps) {
                     value={customType}
                     onChange={(e) => setCustomType(e.target.value)}
                     className='w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100'
-                    placeholder='e.g., Random, Post-exercise'
+                    placeholder={t('glucose.context_placeholder')}
                   />
                 </div>
               )}
@@ -294,7 +294,7 @@ export default function GlucoseTracker(_props: GlucoseTrackerProps) {
                     value={newInsulin}
                     onChange={(e) => setNewInsulin(e.target.value)}
                     className='w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100'
-                    placeholder='e.g., 4'
+                    placeholder={t('glucose.insulin_placeholder')}
                   />
                 </div>
               ) : (
@@ -307,7 +307,7 @@ export default function GlucoseTracker(_props: GlucoseTrackerProps) {
                     value={newPillName}
                     onChange={(e) => setNewPillName(e.target.value)}
                     className='w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100'
-                    placeholder='e.g., Metformin 500mg'
+                    placeholder={t('glucose.medication_placeholder')}
                   />
                 </div>
               )}

@@ -7,6 +7,8 @@
  * and rolling daily snapshots with one-click restore.
  */
 
+import i18n from '../i18n';
+
 export const OMNI_DATA_EVENT = 'omni:data-updated';
 export const OMNI_PREFS_KEY = 'omni_user_prefs_v2';
 const SNAPSHOT_PREFIX = 'omni_snapshot_';
@@ -322,7 +324,7 @@ export function restoreLocalSnapshot(snapshotId: string): boolean {
     const parsed = JSON.parse(raw);
     if (!parsed?.data || typeof parsed.data !== 'object') return false;
     // Take safety snapshot before restoring
-    createLocalSnapshot('Pre-Restore Safety Backup');
+    createLocalSnapshot(i18n.t('backup.pre_restore_snapshot', { defaultValue: 'Pre-Restore Safety Backup' }));
     writeLocalDataMap(parsed.data as Record<string, unknown>);
     return true;
   } catch {

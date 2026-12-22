@@ -526,7 +526,7 @@ export default function WeightTracker(_props: WeightTrackerProps) {
                       step='0.1'
                       value={weight}
                       onChange={(e) => setWeight(e.target.value)}
-                      placeholder='e.g., 72.5'
+                      placeholder={t('weight.weight_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>
@@ -541,7 +541,7 @@ export default function WeightTracker(_props: WeightTrackerProps) {
                       step='0.1'
                       value={bodyFat}
                       onChange={(e) => setBodyFat(e.target.value)}
-                      placeholder='e.g., 22'
+                      placeholder={t('weight.body_fat_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>
@@ -554,7 +554,7 @@ export default function WeightTracker(_props: WeightTrackerProps) {
                       step='0.1'
                       value={muscle}
                       onChange={(e) => setMuscle(e.target.value)}
-                      placeholder='e.g., 30'
+                      placeholder={t('weight.muscle_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>
@@ -569,7 +569,7 @@ export default function WeightTracker(_props: WeightTrackerProps) {
                       step='0.5'
                       value={waist}
                       onChange={(e) => setWaist(e.target.value)}
-                      placeholder='e.g., 80'
+                      placeholder={t('weight.waist_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>
@@ -582,7 +582,7 @@ export default function WeightTracker(_props: WeightTrackerProps) {
                       step='0.5'
                       value={hip}
                       onChange={(e) => setHip(e.target.value)}
-                      placeholder='e.g., 95'
+                      placeholder={t('weight.hip_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>

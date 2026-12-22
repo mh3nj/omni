@@ -518,7 +518,7 @@ export default function BladderTracker(_props: BladderTrackerProps) {
                       type='number'
                       value={urinationFrequency}
                       onChange={(e) => setUrinationFrequency(e.target.value)}
-                      placeholder='e.g., 6'
+                      placeholder={t('bladder.times_urinated_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>
@@ -530,7 +530,7 @@ export default function BladderTracker(_props: BladderTrackerProps) {
                       type='number'
                       value={nightUrination}
                       onChange={(e) => setNightUrination(e.target.value)}
-                      placeholder='e.g., 2'
+                      placeholder={t('bladder.night_urination_placeholder')}
                       className='w-full px-3 py-2 text-sm border rounded-lg'
                     />
                   </div>

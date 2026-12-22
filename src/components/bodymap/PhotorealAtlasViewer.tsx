@@ -281,7 +281,7 @@ export const PhotorealAtlasViewer: React.FC<PhotorealAtlasViewerProps> = ({
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(1, Number((z - 0.35).toFixed(2))))}
-              aria-label="Zoom out"
+              aria-label={t('atlas.zoom_out')}
               className="w-7 h-7 rounded-lg flex items-center justify-center text-xs text-gray-200 hover:bg-white/10"
             >
               <i className="fas fa-minus" />
@@ -289,7 +289,7 @@ export const PhotorealAtlasViewer: React.FC<PhotorealAtlasViewerProps> = ({
             <button
               type="button"
               onClick={() => setZoom((z) => (z >= 1.7 ? 1 : Number((z + 0.35).toFixed(2))))}
-              aria-label="Zoom in"
+              aria-label={t('atlas.zoom_in')}
               className="w-7 h-7 rounded-lg flex items-center justify-center text-xs text-gray-200 hover:bg-white/10"
             >
               <i className="fas fa-plus" />
