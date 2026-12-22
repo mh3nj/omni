@@ -2208,5 +2208,17 @@
   "anatomy.sex_female": "Female",
   "anatomy.quality_lite": "Lite",
   "anatomy.quality_balanced": "Balanced",
-  "anatomy.quality_high": "High"
+  "anatomy.quality_high": "High",
+  "sync.title": "Local Network Sync",
+  "sync.local_sync": "Sync across devices on this network",
+  "sync.syncing": "Syncing...",
+  "sync.sync_now": "Sync Now",
+  "sync.sync_complete": "Sync complete",
+  "sync.conflicts_found": "{{count}} conflict(s) need your choice",
+  "sync.more_conflicts": "{{count}} more conflicts",
+  "sync.your_version": "Your version",
+  "sync.their_version": "Their version",
+  "sync.keep_yours": "Keep Yours",
+  "sync.keep_theirs": "Keep Theirs",
+  "sync.merge_both": "Merge Both"
 }

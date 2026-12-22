@@ -194,6 +194,70 @@ export default function SettingsDialog({
     setTimeout(() => setSyncStatus(''), 3000);
   };
 
+  // Local network sync (client-only, connects to Flutter/desktop host)
+  const [localHostIp, setLocalHostIp] = useState('');
+  const [localSyncing, setLocalSyncing] = useState(false);
+  const [localSyncConflicts, setLocalSyncConflicts] = useState<any[]>([]);
+
+  const handleLocalSync = async () => {
+    if (!localHostIp.trim()) return;
+    setLocalSyncing(true);
+    try {
+      const payload = { ...settings, language: settings.language, theme: settings.theme };
+      const url = `http://${localHostIp.trim()}:40410/sync`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const result = await resp.json();
+      setLocalSyncConflicts(result.conflicts || []);
+      if ((result.conflicts || []).length === 0) {
+        // Apply merged result
+        const merged = result.merged?.payload ?? result.merged;
+        if (merged) {
+          Object.entries(merged).forEach(([k, v]) => {
+            localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+          });
+        }
+      }
+    } catch (e) {
+      setSyncStatus('Local sync failed: ' + (e as Error).message);
+      setTimeout(() => setSyncStatus(''), 3000);
+    } finally {
+      setLocalSyncing(false);
+    }
+  };
+
+  const handleResolveConflict = (key: string, choice: 'local' | 'remote' | 'merge') => {
+    const remaining = localSyncConflicts.filter((c) => c.key !== key);
+    setLocalSyncConflicts(remaining);
+    if (choice === 'remote' || choice === 'merge') {
+      // Re-sync to get updated data
+      setLocalSyncing(true);
+      const payload = { ...settings, language: settings.language, theme: settings.theme };
+      fetch(`http://${localHostIp.trim()}:40410/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).then(async (resp) => {
+        const result = await resp.json();
+        setLocalSyncConflicts(result.conflicts || []);
+        if ((result.conflicts || []).length === 0) {
+          const merged = result.merged?.payload ?? result.merged;
+          if (merged) {
+            Object.entries(merged).forEach(([k, v]) => {
+              localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+            });
+          }
+        }
+        setLocalSyncing(false);
+      }).catch(() => setLocalSyncing(false));
+    }
+  };
+
+
   const handleSaveUserName = () => {
     if (userName.trim()) {
       localStorage.setItem('omni_user_name', userName.trim());
@@ -320,6 +384,81 @@ export default function SettingsDialog({
         {/* Cross-Device Sync, Vault Lock, Snapshots & Unit Preferences */}
         <div className='mb-6 border-t border-gray-200 dark:border-gray-800 pt-4'>
           <SyncVaultCenter />
+        </div>
+
+        {/* Local Network Sync (client-only — connects to Flutter/desktop host on LAN) */}
+        <div className='mb-6 border-t border-gray-200 dark:border-gray-800 pt-4'>
+          <h3 className='font-medium text-gray-800 dark:text-gray-200 mb-3'>
+            <i className='fas fa-wifi mr-2 text-primary-500'></i>
+            {t('sync.title')}
+          </h3>
+          <p className='text-xs text-gray-500 dark:text-gray-400 mb-3'>
+            {t('sync.local_sync')}
+          </p>
+          <div className='flex gap-2 mb-3'>
+            <input
+              type='text'
+              value={localHostIp}
+              onChange={(e) => setLocalHostIp(e.target.value)}
+              placeholder='192.168.1.xxx'
+              className='flex-1 px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500'
+            />
+            <button
+              onClick={handleLocalSync}
+              disabled={localSyncing}
+              className='px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:opacity-50 transition flex items-center gap-2 text-sm font-semibold'
+            >
+              {localSyncing ? (
+                <><i className='fas fa-spinner fa-spin mr-1'></i> {t('sync.syncing')}</>
+              ) : (
+                <><i className='fas fa-sync mr-1'></i> {t('sync.sync_now')}</>
+              )}
+            </button>
+          </div>
+          {localSyncConflicts.length > 0 && (
+            <div className='mt-3'>
+              <p className='text-xs font-bold text-orange-700 dark:text-orange-400 mb-2'>
+                {t('sync.conflicts_found', { count: localSyncConflicts.length.toString() })}
+              </p>
+              {localSyncConflicts.map((c) => (
+                <div key={c.key} className='mb-2 p-2 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800'>
+                  <div className='flex justify-between items-start mb-1'>
+                    <span className='text-xs font-semibold text-gray-800 dark:text-gray-200'>{c.key}</span>
+                  </div>
+                  <div className='grid grid-cols-2 gap-2 mb-2'>
+                    <div>
+                      <span className='text-[10px] text-gray-500 dark:text-gray-400 block'>{t('sync.your_version')}</span>
+                      <span className='text-xs text-gray-700 dark:text-gray-300'>{JSON.stringify(c.local_value).slice(0, 60)}</span>
+                    </div>
+                    <div>
+                      <span className='text-[10px] text-gray-500 dark:text-gray-400 block'>{t('sync.their_version')}</span>
+                      <span className='text-xs text-gray-700 dark:text-gray-300'>{JSON.stringify(c.remote_value).slice(0, 60)}</span>
+                    </div>
+                  </div>
+                  <div className='flex gap-1'>
+                    <button
+                      onClick={() => handleResolveConflict(c.key, 'local')}
+                      className='flex-1 py-1 text-xs bg-blue-500/10 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-500/20 transition border border-blue-200 dark:border-blue-800'
+                    >
+                      {t('sync.keep_yours')}
+                    </button>
+                    <button
+                      onClick={() => handleResolveConflict(c.key, 'remote')}
+                      className='flex-1 py-1 text-xs bg-green-500/10 text-green-600 dark:text-green-400 rounded hover:bg-green-500/20 transition border border-green-200 dark:border-green-800'
+                    >
+                      {t('sync.keep_theirs')}
+                    </button>
+                    <button
+                      onClick={() => handleResolveConflict(c.key, 'merge')}
+                      className='flex-1 py-1 text-xs bg-orange-500/10 text-orange-600 dark:text-orange-400 rounded hover:bg-orange-500/20 transition border border-orange-200 dark:border-orange-800'
+                    >
+                      {t('sync.merge_both')}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* AI Settings */}
