@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ErrorBoundary } from './ErrorBoundary';
 
 interface WoundEntry {
   id: string;
@@ -98,8 +99,12 @@ export default function SkinTracker(_props: SkinTrackerProps) {
   useEffect(() => {
     const savedWounds = localStorage.getItem('omni_skin_wounds');
     const savedDaily = localStorage.getItem('omni_skin_daily');
-    if (savedWounds) setWounds(JSON.parse(savedWounds));
-    if (savedDaily) setDailyChecks(JSON.parse(savedDaily));
+    if (savedWounds) {
+      try { setWounds(JSON.parse(savedWounds)); } catch { /* ignore corrupt data */ }
+    }
+    if (savedDaily) {
+      try { setDailyChecks(JSON.parse(savedDaily)); } catch { /* ignore corrupt data */ }
+    }
   }, []);
 
   useEffect(() => {
@@ -204,7 +209,8 @@ export default function SkinTracker(_props: SkinTrackerProps) {
   };
 
   return (
-    <motion.div
+    <ErrorBoundary>
+      <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
@@ -695,6 +701,7 @@ export default function SkinTracker(_props: SkinTrackerProps) {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+      </motion.div>
+    </ErrorBoundary>
   );
 }
