@@ -1,12 +1,3 @@
-/**
- * Unified Reactive Omni Store & User Preferences
- *
- * Keeps Dashboard, SynergyDashboard, BodyMap, and QuickLogHUD instantaneously
- * synchronized via CustomEvent('omni:data-updated') without full page reloads.
- * Also handles user unit preferences, caffeine half-life / bedtime settings,
- * and rolling daily snapshots with one-click restore.
- */
-
 import i18n from '../i18n';
 
 export const OMNI_DATA_EVENT = 'omni:data-updated';
@@ -44,63 +35,106 @@ export interface LocalSnapshotMeta {
   keyCount: number;
 }
 
+/**
+ * Must stay identical to allowedSyncKeys in mobile omni_sync_service.dart and
+ * CORE_DATA_KEYS in desktop omniStore.ts. Includes the real tracker storage
+ * keys used by the screens plus legacy aliases so old data can still sync.
+ */
 export const CORE_DATA_KEYS = [
   'omni_glucose',
+  'omni_glucose_unit',
   'omni_bp',
   'omni_water',
+  'omni_meals',
   'omni_food',
+  'omni_custom_foods',
   'omni_sleep',
   'omni_activity',
   'omni_habits',
+  'omni_custom_habits',
   'omni_dental',
+  'omni_teeth_issues',
+  'omni_dentist_visits',
   'omni_weight',
-  'omni_vision',
+  'omni_user_height',
+  'omni_height_cm',
+  'omni_cycles',
+  'omni_reproductive_cycles',
+  'omni_sexual',
+  'omni_reproductive_sexual',
+  'omni_vision_prescriptions',
   'omni_vision_exams',
+  'omni_vision',
   'omni_hearing_tests',
+  'omni_hearing',
+  'omni_tinnitus',
   'omni_hearing_tinnitus',
+  'omni_noise_exposure',
   'omni_hearing_noise',
   'omni_skin_wounds',
   'omni_skin_daily',
-  'omni_reproductive_cycles',
-  'omni_reproductive_sexual',
+  'omni_skin',
+  'omni_urination',
+  'omni_bladder',
   'omni_bladder_urination',
+  'omni_uti',
   'omni_bladder_uti',
   'omni_nails',
+  'omni_fungal',
   'omni_nails_fungal',
   'omni_liver',
+  'omni_liver_logs',
+  'omni_liver_alcohol_free_days',
   'omni_intestines',
   'omni_lungs',
   'omni_spleen',
   'omni_gallbladder',
   'omni_small_intestine',
   'omni_large_intestine',
-  'omni_custom_habits',
-  'omni_custom_foods',
   'omni_appointments',
+  'omni_doctor_appointments',
   'omni_insulin_sites',
+  'omni_insulin',
   'omni_foot_diary',
   'omni_lab_results',
   'omni_pills',
   'omni_pill_logs',
   'omni_voice_commands',
+  'omni_voice_recordings',
+  'omni_voice_log',
   'omni_meditation_sessions',
+  'omni_stress_sessions',
   'omni_barbershop',
+  'omni_barber',
   'omni_bone_cracking',
   'omni_caffeine',
   'omni_forgetfulness',
+  'omni_readings',
   'omni_growth_readings',
+  'omni_writings',
   'omni_growth_writings',
-  'omni_experiments',
+  'omni_fun_activities',
   'omni_growth_fun',
+  'omni_social_interactions',
   'omni_growth_social',
+  'omni_experiments',
   'omni_hair',
+  'omni_hair_checks',
   'omni_hand_gesture',
+  'omni_hand_therapy',
   'omni_hygiene',
   'omni_salt_sugar',
   'omni_user_name',
-  'omni_user_height',
   'omni_focus_profile',
+  'omni_settings',
   OMNI_PREFS_KEY,
+  'omni_custom_themes_v2',
+  'omni_active_theme_id_v2',
+  'omni_anatomy_sex',
+  'omni_anatomy_quality',
+  'omni_notifications_read',
+  'omni_ai_chats',
+  'omni_ai_settings',
 ] as const;
 
 export function getUserPrefs(): OmniUserPrefs {
@@ -211,15 +245,6 @@ export function getAllLocalDataMap(): Record<string, unknown> {
       }
     }
   }
-  // Preserve custom themes as part of sync
-  const customThemes = localStorage.getItem('omni_custom_themes_v2');
-  if (customThemes) {
-    map['omni_custom_themes_v2'] = safeJsonParse(customThemes, []);
-  }
-  const activeTheme = localStorage.getItem('omni_active_theme_id_v2');
-  if (activeTheme) {
-    map['omni_active_theme_id_v2'] = activeTheme;
-  }
   return map;
 }
 
@@ -227,6 +252,7 @@ export function writeLocalDataMap(map: Record<string, unknown>): void {
   if (typeof localStorage === 'undefined') return;
   for (const [key, value] of Object.entries(map)) {
     if (value === undefined || value === null) continue;
+    if (!(CORE_DATA_KEYS as readonly string[]).includes(key)) continue;
     if (typeof value === 'string') {
       localStorage.setItem(key, value);
     } else {
@@ -310,20 +336,28 @@ export function listLocalSnapshots(): LocalSnapshotMeta[] {
         });
       }
     } catch {
-      // Ignore legacy raw encrypted snapshots that aren't map envelopes
+      // Ignore legacy raw encrypted snapshots that are not map envelopes
     }
   }
   return snaps.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export function restoreLocalSnapshot(snapshotId: string): boolean {
+export function deleteLocalSnapshot(id: string): boolean {
   if (typeof localStorage === 'undefined') return false;
-  const raw = localStorage.getItem(snapshotId);
+  if (!id.startsWith(SNAPSHOT_PREFIX)) return false;
+  localStorage.removeItem(id);
+  notifyOmniDataUpdated('*');
+  return true;
+}
+
+export function restoreLocalSnapshot(id: string): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  if (!id.startsWith(SNAPSHOT_PREFIX)) return false;
+  const raw = localStorage.getItem(id);
   if (!raw) return false;
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed?.data || typeof parsed.data !== 'object') return false;
-    // Take safety snapshot before restoring
+    if (!parsed || !parsed.data || typeof parsed.data !== 'object') return false;
     createLocalSnapshot(i18n.t('backup.pre_restore_snapshot', { defaultValue: 'Pre-Restore Safety Backup' }));
     writeLocalDataMap(parsed.data as Record<string, unknown>);
     return true;
@@ -332,28 +366,20 @@ export function restoreLocalSnapshot(snapshotId: string): boolean {
   }
 }
 
-export function deleteLocalSnapshot(snapshotId: string): void {
-  if (typeof localStorage === 'undefined') return;
-  if (snapshotId.startsWith(SNAPSHOT_PREFIX)) {
-    localStorage.removeItem(snapshotId);
+export function getDeviceId(): string {
+  if (typeof localStorage === 'undefined') return 'web_device';
+  let id = localStorage.getItem('omni_device_id');
+  if (!id) {
+    const rand = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    id = rand;
+    localStorage.setItem('omni_device_id', id);
   }
+  return id;
 }
 
 export function getTodayLocalDate(): string {
   const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export function getDeviceId(): string {
-  const key = 'omni_device_id';
-  if (typeof localStorage === 'undefined') return 'node-test-device';
-  let id = localStorage.getItem(key);
-  if (!id) {
-    id = `omni_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
-    localStorage.setItem(key, id);
-  }
-  return id;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
