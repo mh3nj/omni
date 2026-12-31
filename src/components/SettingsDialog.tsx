@@ -20,13 +20,14 @@ import { exportToPDF, exportToTXT } from '../utils/pdfExport';
 import type { AISettings, ProviderKey } from './ai/aiUtils';
 import { loadSettings as loadAISettings, saveSettings as saveAISettings } from './ai/aiUtils';
 import { testConnection } from './ai/aiUtils';
+import { exportToClinicalPDF } from '../utils/universalExporter';
 import {
-  exportToMarkdown,
-  exportToExcelCSV,
-  exportToWord,
-  exportToPlainText,
-  exportToClinicalPDF,
-} from '../utils/universalExporter';
+  exportToClinicalCsv,
+  exportToClinicalDocx,
+  exportToClinicalMarkdown,
+  exportToClinicalText,
+  exportToClinicalXlsx,
+} from '../utils/clinicalReport';
 import { SyncVaultCenter } from './SyncVaultCenter';
 import { syncWithLanHost } from '../utils/localSync';
 
@@ -53,7 +54,16 @@ export default function SettingsDialog({
   const [selectedTrackers, setSelectedTrackers] = useState<string[]>(
     settings.selectedTrackersForExport,
   );
-  const [dateRange, setDateRange] = useState({ from: '', to: '' });
+  const [dateRange, setDateRange] = useState(() => {
+    try {
+      return {
+        from: localStorage.getItem('omni_report_from') || '',
+        to: localStorage.getItem('omni_report_to') || '',
+      };
+    } catch {
+      return { from: '', to: '' };
+    }
+  });
   const [cloudConfig, setCloudConfig] = useState(getCloudConfig());
   const [syncStatus, setSyncStatus] = useState('');
   const [userName, setUserName] = useState('');
@@ -61,6 +71,13 @@ export default function SettingsDialog({
   const [localTheme, setLocalTheme] = useState(currentTheme);
   const [localLanguage, setLocalLanguage] = useState(settings.language);
   const [aiSettings, setAISettings] = useState<AISettings>(() => loadAISettings());
+  const [aiFullAccess, setAiFullAccess] = useState(() => {
+    try {
+      return localStorage.getItem('omni_ai_full_access') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [aiShowKey, setAiShowKey] = useState(false);
   const [aiTestStatus, setAiTestStatus] = useState<Record<string, string>>({});
 
@@ -104,7 +121,14 @@ export default function SettingsDialog({
       selectedTrackersForExport: selectedTrackers,
     };
     saveSettings(newSettings);
+    try {
+      localStorage.setItem('omni_report_from', dateRange.from);
+      localStorage.setItem('omni_report_to', dateRange.to);
+    } catch {}
     saveAISettings(aiSettings);
+    try {
+      localStorage.setItem('omni_ai_full_access', aiFullAccess ? 'true' : 'false');
+    } catch {}
     
     // Apply theme
     onThemeChange(localTheme);
@@ -150,19 +174,23 @@ export default function SettingsDialog({
   };
 
   const handleExportMD = () => {
-    exportToMarkdown(exportAllData(), exportOpts);
+    exportToClinicalMarkdown(exportAllData(), exportOpts);
   };
 
   const handleExportExcel = () => {
-    exportToExcelCSV(exportAllData(), exportOpts);
+    exportToClinicalCsv(exportAllData(), exportOpts);
   };
 
-  const handleExportWord = () => {
-    exportToWord(exportAllData(), exportOpts);
+  const handleExportGoogleDocs = () => {
+    void exportToClinicalDocx(exportAllData(), exportOpts);
+  };
+
+  const handleExportGoogleSheets = () => {
+    void exportToClinicalXlsx(exportAllData(), exportOpts);
   };
 
   const handleExportTXT = () => {
-    exportToPlainText(exportAllData(), exportOpts);
+    exportToClinicalText(exportAllData(), exportOpts);
   };
 
   const handleImport = (file: File) => {
@@ -391,6 +419,9 @@ export default function SettingsDialog({
           </h3>
 
           <div className='mb-3'>
+            <p className='text-xs mb-2' style={{ color: 'var(--text-tertiary)' }}>
+              {t('ai.api_only_note')}
+            </p>
             <label className='block text-xs text-gray-500 dark:text-gray-400 mb-1'>
               {t('ai.settings.default_provider')}
             </label>
@@ -399,16 +430,16 @@ export default function SettingsDialog({
               onChange={(e) => setAISettings({ ...aiSettings, defaultProvider: e.target.value as ProviderKey })}
               className='w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100'
             >
-              {(['openai','anthropic','google','deepseek','grok','lmstudio','ollama','custom'] as ProviderKey[]).map(p => (
+              {(['openai','anthropic','google','deepseek','grok','openrouter','groq','mistral','together','perplexity','lmstudio','ollama','atomicchat','vllm','llamacpp','custom'] as ProviderKey[]).map(p => (
                 <option key={p} value={p}>{t(`ai.providers.${p}`)}</option>
               ))}
             </select>
           </div>
 
-          {(['openai','anthropic','google','deepseek','grok','lmstudio','ollama','custom'] as ProviderKey[]).map(pid => {
+          {(['openai','anthropic','google','deepseek','grok','openrouter','groq','mistral','together','perplexity','lmstudio','ollama','atomicchat','vllm','llamacpp','custom'] as ProviderKey[]).map(pid => {
             const ps = aiSettings.providers[pid];
-            const needsKey = !['lmstudio','ollama'].includes(pid);
-            const needsUrl = ['lmstudio','ollama','custom'].includes(pid);
+            const needsKey = !['lmstudio','ollama','atomicchat','vllm','llamacpp'].includes(pid);
+            const needsUrl = ['lmstudio','ollama','atomicchat','vllm','llamacpp','custom'].includes(pid);
             return (
               <div key={pid} className='border-t border-gray-200 dark:border-gray-700 pt-3 mt-3'>
                 <div className='flex items-center gap-2 mb-2'>
@@ -538,6 +569,42 @@ export default function SettingsDialog({
           </div>
         </div>
 
+        {/* AI Tools */}
+        <div className='mb-6'>
+          <label className='flex items-start gap-3 p-3 rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 cursor-pointer'>
+            <input
+              type='checkbox'
+              checked={aiSettings.enableTools !== false}
+              onChange={(e) => setAISettings({ ...aiSettings, enableTools: e.target.checked })}
+              className='mt-0.5 w-4 h-4 rounded text-primary-500 focus:ring-2 focus:ring-primary-500 cursor-pointer'
+            />
+            <div>
+              <span className='block text-sm font-medium text-gray-800 dark:text-gray-200'>
+                {t('ai.settings.tools')}
+              </span>
+              <span className='block text-xs text-gray-500 dark:text-gray-400 mt-0.5'>
+                {t('ai.settings.tools_desc')}
+              </span>
+            </div>
+          </label>
+          <label className='flex items-start gap-3 p-3 mt-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40 cursor-pointer'>
+            <input
+              type='checkbox'
+              checked={aiFullAccess}
+              onChange={(e) => setAiFullAccess(e.target.checked)}
+              className='mt-0.5 w-4 h-4 rounded text-primary-500 focus:ring-2 focus:ring-primary-500 cursor-pointer'
+            />
+            <div>
+              <span className='block text-sm font-medium text-gray-800 dark:text-gray-200'>
+                {t('ai.settings.full_access')}
+              </span>
+              <span className='block text-xs text-gray-500 dark:text-gray-400 mt-0.5'>
+                {t('ai.settings.full_access_desc')}
+              </span>
+            </div>
+          </label>
+        </div>
+
         {/* Auto Backup */}
         <div className='mb-6'>
           <label className='block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2'>
@@ -653,9 +720,14 @@ export default function SettingsDialog({
               <input
                 type='date'
                 value={dateRange.from}
-                onChange={(e) =>
-                  setDateRange({ ...dateRange, from: e.target.value })
-                }
+                onChange={(e) => {
+                  const next = { ...dateRange, from: e.target.value };
+                  setDateRange(next);
+                  try {
+                    localStorage.setItem('omni_report_from', next.from);
+                    localStorage.setItem('omni_report_to', next.to);
+                  } catch {}
+                }}
                 className='w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500'
               />
             </div>
@@ -666,9 +738,14 @@ export default function SettingsDialog({
               <input
                 type='date'
                 value={dateRange.to}
-                onChange={(e) =>
-                  setDateRange({ ...dateRange, to: e.target.value })
-                }
+                onChange={(e) => {
+                  const next = { ...dateRange, to: e.target.value };
+                  setDateRange(next);
+                  try {
+                    localStorage.setItem('omni_report_from', next.from);
+                    localStorage.setItem('omni_report_to', next.to);
+                  } catch {}
+                }}
                 className='w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500'
               />
             </div>
@@ -723,6 +800,20 @@ export default function SettingsDialog({
               <i className='fas fa-file-pdf text-sm'></i> {t('export_formats.pdf')}
             </button>
             <button
+              onClick={handleExportGoogleDocs}
+              type='button'
+              className='px-3.5 py-2.5 bg-blue-700/90 text-white rounded-xl hover:bg-blue-800 transition flex items-center justify-center gap-2 text-xs font-semibold shadow-sm'
+            >
+              <i className='fas fa-file-word text-sm'></i> {t('export_formats.docx')}
+            </button>
+            <button
+              onClick={handleExportGoogleSheets}
+              type='button'
+              className='px-3.5 py-2.5 bg-emerald-600/90 text-white rounded-xl hover:bg-emerald-700 transition flex items-center justify-center gap-2 text-xs font-semibold shadow-sm'
+            >
+              <i className='fas fa-table text-sm'></i> {t('export_formats.xlsx')}
+            </button>
+            <button
               onClick={handleExportMD}
               type='button'
               className='px-3.5 py-2.5 bg-purple-600/90 text-white rounded-xl hover:bg-purple-700 transition flex items-center justify-center gap-2 text-xs font-semibold shadow-sm'
@@ -730,25 +821,18 @@ export default function SettingsDialog({
               <i className='fab fa-markdown text-sm'></i> {t('export_formats.md')}
             </button>
             <button
-              onClick={handleExportExcel}
-              type='button'
-              className='px-3.5 py-2.5 bg-emerald-600/90 text-white rounded-xl hover:bg-emerald-700 transition flex items-center justify-center gap-2 text-xs font-semibold shadow-sm'
-            >
-              <i className='fas fa-file-excel text-sm'></i> {t('export_formats.excel')}
-            </button>
-            <button
-              onClick={handleExportWord}
-              type='button'
-              className='px-3.5 py-2.5 bg-blue-700/90 text-white rounded-xl hover:bg-blue-800 transition flex items-center justify-center gap-2 text-xs font-semibold shadow-sm'
-            >
-              <i className='fas fa-file-word text-sm'></i> {t('export_formats.word')}
-            </button>
-            <button
               onClick={handleExportTXT}
               type='button'
               className='px-3.5 py-2.5 bg-gray-600 text-white rounded-xl hover:bg-gray-700 transition flex items-center justify-center gap-2 text-xs font-semibold shadow-sm'
             >
               <i className='fas fa-file-alt text-sm'></i> {t('export_formats.txt')}
+            </button>
+            <button
+              onClick={handleExportExcel}
+              type='button'
+              className='px-3.5 py-2.5 bg-teal-600/90 text-white rounded-xl hover:bg-teal-700 transition flex items-center justify-center gap-2 text-xs font-semibold shadow-sm'
+            >
+              <i className='fas fa-file-csv text-sm'></i> {t('export_formats.csv')}
             </button>
             <button
               onClick={handleExportJSON}

@@ -15,12 +15,14 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
 
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedbackKind, setFeedbackKind] = useState<'success' | 'error'>('success');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setQuery('');
       setFeedback(null);
+      setFeedbackKind('success');
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isOpen]);
@@ -78,7 +80,7 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
           dia = parseInt(parts[2], 10) || 0;
         }
         if (sys < 40 || dia < 20) {
-          flashSuccess(t('quick_log.error'));
+          flashError(t('quick_log.error'));
           return;
         }
         const pulse = parseInt(parts[3], 10) || undefined;
@@ -110,7 +112,7 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
       if (cmd === 'glu' || cmd === 'glucose' || cmd === 'g') {
         const rawVal = parseFloat(parts[1]);
         if (!Number.isFinite(rawVal) || rawVal <= 0) {
-          flashSuccess(t('quick_log.error'));
+          flashError(t('quick_log.error'));
           return;
         }
         const valMgDl = glucoseToMgDl(rawVal, prefs.glucoseUnit);
@@ -126,7 +128,7 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
       if (cmd === 'wt' || cmd === 'weight') {
         const rawWt = parseFloat(parts[1]);
         if (!Number.isFinite(rawWt) || rawWt <= 0) {
-          flashSuccess(t('quick_log.error'));
+          flashError(t('quick_log.error'));
           return;
         }
         const weightKg = prefs.unitSystem === 'imperial' ? Number((rawWt / 2.20462).toFixed(1)) : rawWt;
@@ -143,7 +145,7 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
         const dur = parseFloat(parts[1]);
         const qual = parseInt(parts[2], 10) || undefined;
         if (!Number.isFinite(dur) || dur <= 0) {
-          flashSuccess(t('quick_log.error'));
+          flashError(t('quick_log.error'));
           return;
         }
         const current = safeJsonParse<any[]>(localStorage.getItem('omni_sleep'), []);
@@ -158,7 +160,7 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
       if (cmd === 'med' || cmd === 'pill') {
         const name = parts.slice(1).join(' ');
         if (!name) {
-          flashSuccess(t('quick_log.error'));
+          flashError(t('quick_log.error'));
           return;
         }
         const current = safeJsonParse<any[]>(localStorage.getItem('omni_pills'), []);
@@ -169,75 +171,129 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
         return;
       }
 
-      flashSuccess(`${t('quick_log.executed')}: "${q}"`);
+      flashError(`${t('quick_log.error')}: "${q}"`);
     } catch {
-      flashSuccess(t('quick_log.error'));
+      flashError(t('quick_log.error'));
     }
   };
 
   const flashSuccess = (msg: string) => {
+    setFeedbackKind('success');
     setFeedback(msg);
     setTimeout(() => {
       onClose();
     }, 900);
   };
 
+  const flashError = (msg: string) => {
+    setFeedbackKind('error');
+    setFeedback(msg);
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-24 sm:pt-32 p-4 backdrop-blur-md animate-fade-in"
-      style={{ background: 'rgba(0,0,0,0.58)' }}
+      className="fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[9vh] pb-6 overflow-y-auto"
+      style={{ background: 'rgba(0, 0, 0, 0.62)' }}
       dir={isRTL ? 'rtl' : 'ltr'}
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
-        className="w-full max-w-xl rounded-2xl border overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        className="w-full max-w-xl rounded-2xl overflow-hidden animate-fade-in"
         style={{
           background: 'var(--surface)',
           color: 'var(--text-primary)',
-          borderColor: 'var(--border-medium)',
-          boxShadow: 'var(--shadow-xl)',
+          border: '1px solid var(--border-medium)',
+          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.45)',
         }}
-        onClick={(e) => e.stopPropagation()}
       >
-        <form
-          onSubmit={handleExecute}
-          className="flex items-center px-4 py-3 border-b"
+        {/* Header */}
+        <div
+          className="flex items-center justify-between gap-3 px-4 py-3 border-b"
           style={{ borderColor: 'var(--border-light)', background: 'var(--bg-secondary)' }}
         >
-          <i className="fa-solid fa-bolt text-lg mr-3 rtl:mr-0 rtl:ml-3" style={{ color: 'var(--accent)' }} />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('quick_log.placeholder')}
-            className="w-full bg-transparent text-sm sm:text-base font-medium focus:outline-none border-none"
-            style={{ color: 'var(--text-primary)', border: 'none', boxShadow: 'none' }}
-          />
-          <kbd
-            dir="ltr"
-            className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono font-semibold border rounded"
-            style={{ color: 'var(--text-muted)', background: 'var(--surface)', borderColor: 'var(--border-light)' }}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+            >
+              <i className="fa-solid fa-bolt text-sm" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">{t('quick_log.title')}</div>
+              <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                {t('quick_log.shortcuts')}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common.close', { defaultValue: 'Close' })}
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition"
+            style={{ background: 'var(--surface)', color: 'var(--text-secondary)', border: '1px solid var(--border-light)' }}
           >
-            {t('quick_log.enter')}
-          </kbd>
+            <i className="fa-solid fa-xmark" />
+          </button>
+        </div>
+
+        {/* Command input */}
+        <form onSubmit={handleExecute} className="px-4 pt-4 pb-3">
+          <div
+            className="flex items-center gap-2 rounded-xl px-3 py-2"
+            style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-medium)' }}
+          >
+            <i className="fa-solid fa-terminal text-xs shrink-0" style={{ color: 'var(--text-muted)' }} />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (feedbackKind === 'error') setFeedback(null);
+              }}
+              placeholder={t('quick_log.placeholder')}
+              className="flex-1 min-w-0 bg-transparent text-sm sm:text-base font-medium focus:outline-none border-none"
+              style={{ color: 'var(--text-primary)', border: 'none', boxShadow: 'none' }}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button
+              type="submit"
+              disabled={!query.trim()}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 disabled:opacity-40 transition"
+              style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+            >
+              {t('quick_log.enter', { defaultValue: 'Run' })}
+            </button>
+          </div>
         </form>
 
+        {/* Feedback */}
         {feedback && (
           <div
-            className="px-4 py-2.5 border-b flex items-center gap-2 text-xs font-bold"
-            style={{ background: 'var(--accent-soft)', borderColor: 'var(--border-light)', color: 'var(--accent)' }}
+            className="mx-4 mb-3 px-3 py-2 rounded-xl flex items-start gap-2 text-xs font-bold"
+            style={{
+              background: feedbackKind === 'error' ? 'var(--status-bad-bg)' : 'var(--status-good-bg)',
+              color: feedbackKind === 'error' ? 'var(--status-bad-text)' : 'var(--status-good-text)',
+              border: `1px solid ${feedbackKind === 'error' ? 'var(--status-bad-text)' : 'var(--status-good-text)'}`,
+            }}
+            role="status"
           >
-            <i className="fa-solid fa-circle-check" />
-            {feedback}
+            <i className={`fa-solid ${feedbackKind === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'} mt-0.5 shrink-0`} />
+            <span className="break-words">{feedback}</span>
           </div>
         )}
 
-        <div className="p-4 space-y-3" style={{ background: 'var(--surface)' }}>
-          <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+        {/* Shortcuts */}
+        <div className="px-4 pb-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--text-muted)' }}>
             {t('quick_log.shortcuts')}
           </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {[
               { cmd: 'w 500', icon: 'fa-droplet', label: t('quick_log.water') },
               { cmd: 'bp 120 80', icon: 'fa-heart-pulse', label: t('quick_log.blood_pressure') },
@@ -251,20 +307,21 @@ export const QuickLogHUD: React.FC<QuickLogHUDProps> = ({ isOpen, onClose, onLog
                 type="button"
                 onClick={() => {
                   setQuery(item.cmd);
+                  setFeedback(null);
                   inputRef.current?.focus();
                 }}
-                className="p-2.5 rounded-xl border text-left rtl:text-right flex items-center gap-2.5 transition"
+                className="p-2.5 rounded-xl border flex items-center gap-2.5 text-start transition hover:opacity-90"
                 style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-light)' }}
               >
-                <i className={`fa-solid ${item.icon}`} style={{ color: 'var(--accent)' }} />
-                <div>
-                  <span className="font-bold block font-mono text-[11px]" dir="ltr" style={{ color: 'var(--text-primary)' }}>
+                <i className={`fa-solid ${item.icon} text-xs shrink-0`} style={{ color: 'var(--accent)' }} />
+                <span className="min-w-0">
+                  <span className="font-bold block font-mono text-[11px] truncate" dir="ltr" style={{ color: 'var(--text-primary)' }}>
                     {item.cmd}
                   </span>
-                  <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  <span className="text-[10px] block truncate" style={{ color: 'var(--text-muted)' }}>
                     {item.label}
                   </span>
-                </div>
+                </span>
               </button>
             ))}
           </div>

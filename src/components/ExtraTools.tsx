@@ -2,7 +2,6 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import AIChatPage from './ai/AIChatPage';
 import CloudBackup from './smart/CloudBackup';
 import LocalBackupManager from './smart/LocalBackup';
 import NotificationCenter from './smart/NotificationCenter';
@@ -13,7 +12,7 @@ interface ExtraItem {
   id: string;
   name: string;
   icon: string;
-  group: 'ai' | 'data' | 'monitoring';
+  group: 'data' | 'monitoring';
   component: React.ReactNode;
 }
 
@@ -24,7 +23,6 @@ export default function ExtraTools() {
   const [searchTerm, setSearchTerm] = useState('');
 
   const items: ExtraItem[] = [
-    { id: 'ai', name: t('smart_tools.ai_assistant'), icon: 'fas fa-robot', group: 'ai', component: <AIChatPage /> },
     { id: 'voice', name: t('smart_tools.voice_log'), icon: 'fas fa-microphone', group: 'monitoring', component: <VoiceLog /> },
     { id: 'reminders', name: t('smart_tools.reminders'), icon: 'fas fa-bell', group: 'monitoring', component: <NotificationCenter /> },
     { id: 'alerts', name: t('smart_tools.smart_alerts'), icon: 'fas fa-shield-halved', group: 'monitoring', component: <SmartAlerts /> },
@@ -61,7 +59,6 @@ export default function ExtraTools() {
   }
 
   const groups: { key: ExtraItem['group']; label: string }[] = [
-    { key: 'ai', label: t('extra.group_ai') },
     { key: 'monitoring', label: t('extra.group_monitoring') },
     { key: 'data', label: t('extra.group_data') },
   ];

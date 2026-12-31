@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AIConversation, AIMessage } from './aiUtils';
 import { loadSettings, sendMessage, updateTitle } from './aiUtils';
+import { omniCore } from '../../utils/omniCore';
 
-const HEALTH_SYSTEM_PROMPT = `You are Omni, a friendly and knowledgeable health assistant integrated into the Omni Life Balance health tracker app. You help users understand their health data, provide general wellness advice, and answer health-related questions. Always remind users that your advice is for informational purposes only and they should consult their healthcare provider for medical decisions. Be concise, warm, and supportive. Respond in the same language the user writes in.`;
+const HEALTH_SYSTEM_PROMPT = `You are Omni, a friendly and knowledgeable health assistant integrated into the Omni Life Balance health tracker app. You help users understand their health data, provide general wellness advice, and answer health-related questions. Always remind users that your advice is for informational purposes only and they should consult their healthcare provider for medical decisions. You have tools that can read and update the user's Omni data: health_summary, list_trackers, query_records, add_record, quick_log, tasks_list, tasks_add, tasks_complete, notes_list, notes_add, and doctor_report. Use these tools when the user asks about their data, wants to log or change something, or asks for a report. Do not invent health data; read it with a tool first. After using a tool, tell the user in simple words what you read or changed. Be concise, warm, and supportive. Respond in the same language the user writes in.`;
 
 interface AIChatWindowProps {
   conversation: AIConversation;
@@ -54,10 +55,30 @@ export default function AIChatWindow({ conversation, onUpdate }: AIChatWindowPro
       const settings = loadSettings();
       let fullResponse = '';
 
-      // Inject system prompt as first message if conversation is new
-      const messagesWithSystem = updatedMessages.length === 1
-        ? [{ role: 'system' as const, content: HEALTH_SYSTEM_PROMPT, timestamp: new Date().toISOString() }, ...updatedMessages]
-        : updatedMessages;
+      // Build a consent-filtered context block from notes and tasks the user
+      // marked as AI readable. Only those items are returned by the core.
+      let contextBlock = '';
+      try {
+        const contextItems = await omniCore.ai.context(trimmed, 8);
+        if (contextItems.length > 0) {
+          const lines = contextItems.map(
+            (item) => `- [${item.kind}] ${item.title}: ${item.snippet.replace(/\s+/g, ' ').trim()}`
+          );
+          contextBlock = `\n\nUser-approved context (only items marked AI readable):\n${lines.join('\n')}`;
+        }
+      } catch {
+        contextBlock = '';
+      }
+
+      // Always send the system prompt plus the current approved context.
+      const messagesWithSystem = [
+        {
+          role: 'system' as const,
+          content: HEALTH_SYSTEM_PROMPT + contextBlock,
+          timestamp: new Date().toISOString(),
+        },
+        ...updatedMessages,
+      ];
 
       const convToSendSystem = { ...conversation, messages: messagesWithSystem };
 
@@ -128,7 +149,7 @@ export default function AIChatWindow({ conversation, onUpdate }: AIChatWindowPro
   const charCount = messages.reduce((acc, m) => acc + m.content.length, 0);
 
   return (
-    <div className="flex-1 flex flex-col h-full" style={{ background: 'var(--bg-secondary)' }}>
+    <div className="flex-1 flex flex-col h-full min-h-0" style={{ background: 'var(--bg-secondary)' }}>
       {/* Header */}
       <div className="p-3 border-b flex items-center" style={{ borderColor: 'var(--border-light)', background: 'var(--surface)' }}>
         <div className="flex items-center gap-2">
@@ -143,7 +164,7 @@ export default function AIChatWindow({ conversation, onUpdate }: AIChatWindowPro
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4" style={{ scrollbarGutter: 'stable' }}>
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4" style={{ scrollbarGutter: 'stable' }}>
         {messages.length === 0 && !streamingText && (
           <div className="text-center mt-12" style={{ color: 'var(--text-muted)' }}>
             <i className="fas fa-comment-dots text-4xl mb-3 opacity-50"></i>

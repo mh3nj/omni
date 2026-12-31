@@ -205,9 +205,10 @@ function makeGyralTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Paired outer + middle + inner Ear models (auricle contour, ear canal,
- * tympanic membrane, cochlea spiral, and 3 orthogonal semicircular canals)
- * anchored flush against the skull's temporal bones.
+ * Paired outer + middle + inner Ear models: a solid sculpted skin-toned
+ * auricle (pinna shell, helix rim, antihelix, concha, tragus, antitragus, lobe)
+ * with short inner-ear canals, drum, cochlea and semicircular canals that stay
+ * tucked inside the skull next to the temporal bones.
  */
 function buildDetailedEar(
   sideSign: 1 | -1,
@@ -218,74 +219,117 @@ function buildDetailedEar(
   const g = new THREE.Group();
   g.name = sideSign > 0 ? 'ear_left' : 'ear_right';
 
-  const helixPts = [
-    new THREE.Vector3(0.0, 0.012, 0.012),
-    new THREE.Vector3(sideSign * 0.011, 0.036, 0.008),
-    new THREE.Vector3(sideSign * 0.022, 0.044, -0.009),
-    new THREE.Vector3(sideSign * 0.026, 0.026, -0.026),
-    new THREE.Vector3(sideSign * 0.022, -0.006, -0.028),
-    new THREE.Vector3(sideSign * 0.014, -0.034, -0.016),
-    new THREE.Vector3(sideSign * 0.004, -0.044, 0.002),
-    new THREE.Vector3(0.0, -0.026, 0.009),
-  ];
-  g.add(makeTube(helixPts, 0.0068, 0.0058, earMatOuter, 24, 9, 'ears'));
+  const EAR_H = 0.062;
+  const EAR_W = 0.034;
+  const rimNarrow = (yn: number) => 1 - 0.38 * Math.pow(Math.abs(yn), 1.5);
+  // Posterior edge (z below centre) stands further off the skull
+  const flare = (z: number) => (-0.003 - z) * 0.28;
 
-  const antiHelixPts = [
-    new THREE.Vector3(sideSign * 0.009, 0.024, 0.001),
-    new THREE.Vector3(sideSign * 0.015, 0.014, -0.012),
-    new THREE.Vector3(sideSign * 0.014, -0.010, -0.014),
-    new THREE.Vector3(sideSign * 0.008, -0.022, -0.003),
-  ];
-  g.add(makeTube(antiHelixPts, 0.0046, 0.0038, earMatOuter, 14, 7, 'ears'));
+  // Solid sculpted pinna shell
+  const pinnaGeo = new THREE.SphereGeometry(1, 26, 20);
+  {
+    const pos = pinnaGeo.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const vy = v.y;
+      const z = -0.003 + v.z * EAR_W * 0.5 * rimNarrow(vy);
+      const x = sideSign * (0.0035 + v.x * 0.0023 + flare(z));
+      pos.setXYZ(i, x, vy * EAR_H * 0.5 - 0.002, z);
+    }
+    pinnaGeo.computeVertexNormals();
+  }
+  const pinna = new THREE.Mesh(pinnaGeo, earMatOuter);
+  pinna.userData.organId = 'ears';
+  g.add(pinna);
 
-  const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), earMatOuter);
-  lobe.scale.set(0.62, 1.05, 0.92);
-  lobe.position.set(sideSign * 0.007, -0.037, -0.004);
-  lobe.userData.organId = 'ears';
-  g.add(lobe);
+  // Helix rim (front-top around the back to the lower lobe)
+  const helixPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    const a = THREE.MathUtils.lerp(-0.7, 2.95, t);
+    const yn = Math.cos(a);
+    const zn = -Math.sin(a);
+    const z = -0.003 + zn * EAR_W * 0.5 * rimNarrow(yn);
+    helixPts.push(new THREE.Vector3(sideSign * (0.0052 + flare(z)), yn * EAR_H * 0.5 - 0.002, z));
+  }
+  g.add(makeTube(helixPts, 0.0028, 0.0022, earMatOuter, 22, 8, 'ears'));
 
-  const tragus = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 10, 8), earMatOuter);
-  tragus.scale.set(0.75, 1.15, 0.72);
-  tragus.position.set(sideSign * 0.006, -0.004, 0.012);
+  // Antihelix ridge (inner parallel fold)
+  const antiPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const a = THREE.MathUtils.lerp(-0.35, 2.35, t);
+    const yn = Math.cos(a) * 0.66 - 0.02;
+    const zn = -Math.sin(a) * 0.62;
+    const z = 0.001 + zn * EAR_W * 0.5 * rimNarrow(yn);
+    antiPts.push(new THREE.Vector3(sideSign * (0.0058 + flare(z)), yn * EAR_H * 0.5 - 0.002, z));
+  }
+  g.add(makeTube(antiPts, 0.002, 0.0016, earMatOuter, 16, 7, 'ears'));
+
+  // Concha bowl (darker recessed oval)
+  const concha = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), earMatInner);
+  concha.scale.set(0.0016, 0.0125, 0.0072);
+  concha.position.set(sideSign * 0.0056, -0.006, 0.0045);
+  concha.userData.organId = 'ears';
+  g.add(concha);
+
+  // Tragus + antitragus + lobe
+  const tragus = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), earMatOuter);
+  tragus.scale.set(0.0022, 0.0052, 0.0032);
+  tragus.position.set(sideSign * 0.0066, -0.005, 0.0152);
   tragus.userData.organId = 'ears';
   g.add(tragus);
 
-  const canalPts = [
-    new THREE.Vector3(sideSign * 0.003, -0.003, 0.001),
-    new THREE.Vector3(-sideSign * 0.016, -0.002, 0.002),
-    new THREE.Vector3(-sideSign * 0.036, 0.000, 0.003),
-  ];
-  g.add(makeTube(canalPts, 0.007, 0.0055, earMatCanal, 12, 8, 'ears'));
+  const antitragus = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), earMatOuter);
+  antitragus.scale.set(0.002, 0.0034, 0.0028);
+  antitragus.position.set(sideSign * 0.0064, -0.0165, 0.0105);
+  antitragus.userData.organId = 'ears';
+  g.add(antitragus);
 
-  const eardrum = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.002, 12), earMatInner);
-  eardrum.rotation.z = Math.PI * 0.44 * sideSign;
-  eardrum.position.set(-sideSign * 0.037, 0.000, 0.003);
+  const lobe = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), earMatOuter);
+  lobe.scale.set(0.0032, 0.0074, 0.0072);
+  lobe.position.set(sideSign * 0.0052, -0.0305, -0.0005);
+  lobe.userData.organId = 'ears';
+  g.add(lobe);
+
+  // Short ear canal into the temporal bone, drum, cochlea and canals
+  const canalPts = [
+    new THREE.Vector3(sideSign * 0.004, -0.005, 0.003),
+    new THREE.Vector3(-sideSign * 0.006, -0.005, 0.002),
+    new THREE.Vector3(-sideSign * 0.019, -0.004, 0.001),
+  ];
+  g.add(makeTube(canalPts, 0.0042, 0.0036, earMatCanal, 10, 8, 'ears'));
+
+  const eardrum = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0038, 0.0014, 12), earMatInner);
+  eardrum.rotation.z = Math.PI * 0.46 * sideSign;
+  eardrum.position.set(-sideSign * 0.0205, -0.004, 0.001);
   eardrum.userData.organId = 'ears';
   g.add(eardrum);
 
   const cochleaPts: THREE.Vector3[] = [];
-  for (let i = 0; i <= 26; i++) {
-    const t = i / 26;
-    const ang = t * Math.PI * 4.4;
-    const rad = THREE.MathUtils.lerp(0.010, 0.0022, t);
+  for (let i = 0; i <= 22; i++) {
+    const t = i / 22;
+    const ang = t * Math.PI * 4;
+    const rad = THREE.MathUtils.lerp(0.0055, 0.0012, t);
     cochleaPts.push(
       new THREE.Vector3(
-        -sideSign * (0.048 + t * 0.009),
-        -0.002 + Math.sin(ang) * rad,
-        0.009 + Math.cos(ang) * rad
+        -sideSign * (0.027 + t * 0.0045),
+        -0.005 + Math.sin(ang) * rad,
+        0.004 + Math.cos(ang) * rad
       )
     );
   }
-  g.add(makeTube(cochleaPts, 0.0032, 0.0014, earMatInner, 28, 7, 'ears'));
+  g.add(makeTube(cochleaPts, 0.0016, 0.0008, earMatInner, 24, 7, 'ears'));
 
   const semiOffsets: [number, number, number][] = [
-    [0.011, 0.009, 0],
-    [0.0, 0.005, Math.PI * 0.5],
-    [Math.PI * 0.5, 0, 0.005],
+    [0.9, 0.5, 0],
+    [0, 0.4, Math.PI * 0.5],
+    [Math.PI * 0.5, 0, 0.3],
   ];
   semiOffsets.forEach(([rx, ry, rz]) => {
-    const torus = new THREE.Mesh(new THREE.TorusGeometry(0.0075, 0.0016, 6, 16, Math.PI * 1.4), earMatInner);
-    torus.position.set(-sideSign * 0.052, 0.006, -0.005);
+    const torus = new THREE.Mesh(new THREE.TorusGeometry(0.0038, 0.0008, 6, 14, Math.PI * 1.4), earMatInner);
+    torus.position.set(-sideSign * 0.0325, -0.002, 0.004);
     torus.rotation.set(rx, ry, rz);
     torus.userData.organId = 'ears';
     g.add(torus);
@@ -294,11 +338,11 @@ function buildDetailedEar(
   g.add(
     makeTube(
       [
-        new THREE.Vector3(-sideSign * 0.055, 0.002, 0.002),
-        new THREE.Vector3(-sideSign * 0.088, -0.004, -0.004),
+        new THREE.Vector3(-sideSign * 0.033, -0.002, 0.003),
+        new THREE.Vector3(-sideSign * 0.043, -0.003, 0.002),
       ],
-      0.0022,
-      0.002,
+      0.0012,
+      0.001,
       earMatInner,
       8,
       6,
@@ -721,15 +765,15 @@ export async function loadRealAnatomyRig(
   const earPosLeft = new THREE.Vector3();
   if (temporalRightRef) {
     const rb = new THREE.Box3().setFromObject(temporalRightRef);
-    earPosRight.set(rb.min.x - 0.012, rb.getCenter(new THREE.Vector3()).y + 0.012, rb.getCenter(new THREE.Vector3()).z - 0.008);
+    earPosRight.set(rb.min.x - 0.004, rb.getCenter(new THREE.Vector3()).y + 0.012, rb.getCenter(new THREE.Vector3()).z - 0.008);
   } else {
-    earPosRight.set(skullWorldBox.min.x - 0.012, skullCenter.y - skullSize.y * 0.12, skullCenter.z);
+    earPosRight.set(skullWorldBox.min.x - 0.004, skullCenter.y - skullSize.y * 0.12, skullCenter.z);
   }
   if (temporalLeftRef) {
     const lb = new THREE.Box3().setFromObject(temporalLeftRef);
-    earPosLeft.set(lb.max.x + 0.012, lb.getCenter(new THREE.Vector3()).y + 0.012, lb.getCenter(new THREE.Vector3()).z - 0.008);
+    earPosLeft.set(lb.max.x + 0.004, lb.getCenter(new THREE.Vector3()).y + 0.012, lb.getCenter(new THREE.Vector3()).z - 0.008);
   } else {
-    earPosLeft.set(skullWorldBox.max.x + 0.012, skullCenter.y - skullSize.y * 0.12, skullCenter.z);
+    earPosLeft.set(skullWorldBox.max.x + 0.004, skullCenter.y - skullSize.y * 0.12, skullCenter.z);
   }
 
   // Batch all static skeleton bones by (material, organId) into ~6 draw calls (100% of every bone kept intact!)
@@ -997,17 +1041,25 @@ export async function loadRealAnatomyRig(
   registerRecord('spleen', spleenGroup, [spleenMat], spleenPos);
 
   const pancreasGroup = new THREE.Group();
-  const pancPts = [
-    new THREE.Vector3(gbPos.x + 0.02, stomachBox.min.y + 0.005, stomachBox.min.z + 0.02),
-    new THREE.Vector3(0.02, stomachBox.min.y + 0.022, stomachBox.min.z + 0.01),
-    new THREE.Vector3(spleenPos.x - 0.02, spleenPos.y - 0.032, spleenPos.z + 0.01),
-  ];
-  const pancMesh = makeTube(pancPts, 0.026, 0.013, pancreasMat, 18, 10, 'pancreas');
+  // Compact retroperitoneal pancreas mesh placed under the stomach. A
+  // previous tube spanned from gallbladder to spleen and could stretch
+  // outside the body into a huge pink arrow artifact.
+  const pancCenter = new THREE.Vector3(
+    stomachBox.getCenter(new THREE.Vector3()).x,
+    stomachBox.min.y + 0.035,
+    stomachBox.min.z + 0.045
+  );
+  const pancGeo = new THREE.SphereGeometry(0.06, 16, 12);
+  pancGeo.scale(1.85, 0.5, 0.42);
+  const pancMesh = new THREE.Mesh(pancGeo, pancreasMat);
+  pancMesh.position.copy(pancCenter);
+  pancMesh.rotation.set(0, 0, -0.18);
+  pancMesh.userData.organId = 'pancreas';
   pancreasGroup.add(pancMesh);
   organsGroup.add(pancreasGroup);
   track(pancMesh.geometry);
   interactiveMeshes.push(pancMesh);
-  registerRecord('pancreas', pancreasGroup, [pancreasMat], pancPts[1]);
+  registerRecord('pancreas', pancreasGroup, [pancreasMat], pancCenter);
 
   // ─── 5. Sex-Specific Real NIH Visible Human Pelvic & Reproductive System! ───
   const bladderGroup = new THREE.Group();
@@ -1251,9 +1303,9 @@ export async function loadRealAnatomyRig(
   // ─── 6. Detailed Outer + Middle + Inner Ears (Always Visible & Clickable!) ───
   const earsGroup = new THREE.Group();
   earsGroup.name = 'detailed_ears_group';
-  const earOuterMat = makeOrganMat('#b07d65', { roughness: 0.66 });
-  const earInnerMat = makeOrganMat('#d4a74a', { roughness: 0.3, envMapIntensity: 0.42 });
-  const earCanalMat = makeOrganMat('#8d604f', { roughness: 0.68 });
+  const earOuterMat = makeOrganMat(isFemale ? '#a2735d' : '#96654f', { roughness: 0.74, envMapIntensity: 0.22 });
+  const earInnerMat = makeOrganMat('#7a5545', { roughness: 0.66, envMapIntensity: 0.16 });
+  const earCanalMat = makeOrganMat('#6e4a3c', { roughness: 0.7, envMapIntensity: 0.12 });
 
   const rightEar = buildDetailedEar(-1, earOuterMat, earInnerMat, earCanalMat);
   rightEar.position.copy(earPosRight);
@@ -1430,8 +1482,8 @@ export async function loadRealAnatomyRig(
 
   // Portal vein & bile duct
   const liverHilum = new THREE.Vector3(liverBox.getCenter(new THREE.Vector3()).x - 0.02, liverBox.min.y + 0.06, liverBox.getCenter(new THREE.Vector3()).z - 0.02);
-  vesselsGroup.add(makeTube([new THREE.Vector3(0.02, intBox.max.y - 0.04, intBox.getCenter(new THREE.Vector3()).z - 0.02), pancPts[1].clone(), liverHilum], 0.01, 0.012, portalMat, 14, 8, 'liver'));
-  vesselsGroup.add(makeTube([spleenPos.clone(), pancPts[1].clone()], 0.0075, 0.0075, portalMat, 10, 7, 'spleen'));
+  vesselsGroup.add(makeTube([new THREE.Vector3(0.02, intBox.max.y - 0.04, intBox.getCenter(new THREE.Vector3()).z - 0.02), pancCenter.clone(), liverHilum], 0.01, 0.012, portalMat, 14, 8, 'liver'));
+  vesselsGroup.add(makeTube([spleenPos.clone(), pancCenter.clone()], 0.0075, 0.0075, portalMat, 10, 7, 'spleen'));
   vesselsGroup.add(makeTube([gbPos.clone(), new THREE.Vector3(gbPos.x + 0.022, gbPos.y - 0.055, gbPos.z - 0.01), new THREE.Vector3(0.012, stomachBox.min.y + 0.005, stomachBox.min.z + 0.02)], 0.0046, 0.004, bileMat, 12, 6, 'gallbladder'));
 
   // Trachea & bronchi

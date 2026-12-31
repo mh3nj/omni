@@ -60,7 +60,6 @@ interface Anatomy3DViewerProps {
 const _tmpColor = new THREE.Color();
 const _tmpVecA = new THREE.Vector3();
 const _tmpVecB = new THREE.Vector3();
-const _tmpMid = new THREE.Vector3();
 const _sphCur = new THREE.Spherical();
 const _sphGoal = new THREE.Spherical();
 
@@ -487,6 +486,8 @@ export const Anatomy3DViewer: React.FC<Anatomy3DViewerProps> = ({
     anchorLookupRef.current = anchorMap;
 
     function rebuildSynergyArcs(ex: number) {
+      // Cascade links stay in the sidebar and the 2D atlas. The old 3D tubes swept
+      // outside the body and looked like stray anatomy, so the 3D twin stays clean.
       const st = stateRef.current;
       const key = `${st.linksKey}|${Math.round(ex * 40)}`;
       if (key === lastArcKey) return;
@@ -497,26 +498,6 @@ export const Anatomy3DViewer: React.FC<Anatomy3DViewerProps> = ({
         ch.geometry?.dispose();
         (ch.material as THREE.Material)?.dispose();
       }
-
-      const links = st.activeSynergyLinks;
-      if (!links || links.length === 0) return;
-
-      const organOffsetX = ex * EXPLODE_SPAN;
-      links.forEach((lnk, idx) => {
-        const a = anchorMap.get(lnk.from);
-        const b = anchorMap.get(lnk.to);
-        if (!a || !b) return;
-        _tmpVecA.copy(a).setX(a.x + organOffsetX);
-        _tmpVecB.copy(b).setX(b.x + organOffsetX);
-        _tmpMid.copy(_tmpVecA).lerp(_tmpVecB, 0.5);
-        _tmpMid.x += idx % 2 === 0 ? -0.3 : 0.3;
-        _tmpMid.z += 0.28;
-        const curve = new THREE.CatmullRomCurve3([_tmpVecA.clone(), _tmpMid.clone(), _tmpVecB.clone()]);
-        const geo = new THREE.TubeGeometry(curve, 18, 0.009, 6, false);
-        const color = lnk.severity === 'critical' ? 0xf87171 : 0xfbbf24;
-        const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 });
-        arcGroup.add(new THREE.Mesh(geo, mat));
-      });
     }
 
     function applySceneState(elapsedSec: number, dt: number) {

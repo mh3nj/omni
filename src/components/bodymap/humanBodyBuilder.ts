@@ -710,26 +710,51 @@ function getLegSections(side: 1 | -1, scale: number): CrossSection[] {
   );
 }
 
-/** Organic sculpted pinna ear (C-shaped helix + recessed concha flush on temporal bone). */
+/** Solid skin-toned pinna (sculpted shell, helix rim, lobe) flush on the temporal bone. */
 function buildSculptedEar(side: 1 | -1, scale: number): THREE.BufferGeometry {
-  const pts = [
-    new THREE.Vector3(side * 0.122 * scale, 1.385, -0.002),
-    new THREE.Vector3(side * 0.138 * scale, 1.392, -0.018),
-    new THREE.Vector3(side * 0.144 * scale, 1.362, -0.030),
-    new THREE.Vector3(side * 0.138 * scale, 1.320, -0.025),
-    new THREE.Vector3(side * 0.126 * scale, 1.300, -0.008),
-  ];
-  const helix = buildVariableTube(pts, 14, 7, (t) => ({
-    rx: 0.010 * scale * (0.85 + 0.3 * Math.sin(t * Math.PI)),
-    ry: 0.013 * scale * (0.75 + 0.4 * Math.sin(t * Math.PI)),
+  const H = 0.031 * scale;
+  const W = 0.017 * scale;
+  const cx = side * 0.1265 * scale;
+  const cy = 1.356;
+  const cz = -0.008 * scale;
+  const rimNarrow = (yn: number) => 1 - 0.38 * Math.pow(Math.abs(yn), 1.5);
+  const flare = (z: number) => (cz - z) * 0.30;
+
+  const shell = new THREE.SphereGeometry(1, 18, 14);
+  {
+    const pos = shell.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const vy = v.y;
+      const z = cz + v.z * W * rimNarrow(vy);
+      const x = cx + side * (0.0025 * scale + v.x * 0.0022 * scale + flare(z));
+      pos.setXYZ(i, x, cy + vy * H, z);
+    }
+    shell.computeVertexNormals();
+  }
+  const shellGeo = bakePart(shell, [0, 0, 0], [0, 0, 0], [1, 1, 1]);
+
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    const a = THREE.MathUtils.lerp(-0.7, 2.95, t);
+    const yn = Math.cos(a);
+    const zn = -Math.sin(a);
+    const z = cz + zn * W * rimNarrow(yn);
+    pts.push(new THREE.Vector3(cx + side * (0.0045 * scale + flare(z)), cy + yn * H, z));
+  }
+  const helix = buildVariableTube(pts, 16, 6, () => ({
+    rx: 0.0022 * scale,
+    ry: 0.0026 * scale,
   }));
   const lobe = bakePart(
-    new THREE.SphereGeometry(0.018 * scale, 10, 8),
-    [side * 0.127 * scale, 1.335, -0.012],
-    [0.08, side * 0.2, 0],
-    [0.52, 1.65, 0.92]
+    new THREE.SphereGeometry(0.007 * scale, 10, 8),
+    [cx + side * 0.004 * scale, cy - H + 0.001, cz - 0.001],
+    [0, 0, 0],
+    [0.55, 1.0, 1.0]
   );
-  return mergeNormalizedGeometries([helix, lobe]);
+  return mergeNormalizedGeometries([shellGeo, helix, lobe]);
 }
 
 /** Sculpted anatomical palm + tapered 3-phalanx articulated fingers + flush rounded nails. */
@@ -877,11 +902,11 @@ export function buildHumanBody(textures: AnatomyTextureSet, accentHex: string): 
     opacity: 0.92,
   });
   const earMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#9c7b6d'),
-    roughness: 0.64,
+    color: new THREE.Color('#96654f'),
+    roughness: 0.74,
     metalness: 0.0,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.95,
   });
   skinMaterials.push(skinMat, nailMat, earMat);
   disposables.push(skinMat, nailMat, earMat);

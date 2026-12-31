@@ -816,14 +816,53 @@ export function analyzeLabDrift(results: RawLabResult[]): LabDriftMarker[] {
 
 export interface DoctorVisitBrief {
   generatedAt: string;
-  vitals: { label: string; value: string }[];
-  activeMeds: { name: string; dosage: string }[];
+  vitals: { label: string; value: string; at: string }[];
+  activeMeds: { name: string; dosage: string; at: string }[];
   labDrifts: LabDriftMarker[];
-  synergyAlerts: { title: string; category: string }[];
+  synergyAlerts: {
+    title: string;
+    category: string;
+    description: string;
+    action: string;
+    organ: string;
+    at: string;
+  }[];
+  organSummaries: { label: string; detail: string; at: string }[];
   drugCautions: string[];
-  correlations: { label: string; delta: string }[];
-  experiments: { title: string; verdict: ExperimentVerdict; deltaText: string }[];
+  correlations: { label: string; delta: string; summary: string; at: string }[];
+  experiments: { title: string; verdict: ExperimentVerdict; deltaText: string; startDate: string }[];
   suggestedQuestions: string[];
+}
+
+function briefStamp(entry: any): string {
+  if (!entry) return '';
+  const rawDate =
+    typeof entry.date === 'string' && entry.date
+      ? entry.date
+      : typeof entry.timestamp === 'string'
+      ? entry.timestamp
+      : typeof entry.waketime === 'string'
+      ? entry.waketime
+      : '';
+  const date = rawDate ? rawDate.slice(0, 10) : '';
+  let time = typeof entry.time === 'string' && entry.time ? entry.time.slice(0, 5) : '';
+  const ts = typeof entry.timestamp === 'string' && entry.timestamp ? entry.timestamp : rawDate.includes('T') ? rawDate : '';
+  if (!time && ts) {
+    const d = new Date(ts);
+    if (!Number.isNaN(d.getTime())) {
+      time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+  }
+  return [date, time].filter(Boolean).join(' ');
+}
+
+function latestEntry(list: any[]): any | null {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  return [...list].sort((a, b) => {
+    const ka = `${a?.date || (a?.timestamp || '').slice(0, 10) || ''} ${a?.time || ''} ${a?.timestamp || a?.waketime || ''}`;
+    const kb = `${b?.date || (b?.timestamp || '').slice(0, 10) || ''} ${b?.time || ''} ${b?.timestamp || b?.waketime || ''}`;
+    return kb.localeCompare(ka);
+  })[0];
 }
 
 export function buildDoctorVisitBrief(todayYmd: string): DoctorVisitBrief {
@@ -832,25 +871,127 @@ export function buildDoctorVisitBrief(todayYmd: string): DoctorVisitBrief {
   const glucose = readStorageArray('omni_glucose');
   const sleep = readStorageArray('omni_sleep');
   const weight = readStorageArray('omni_weight');
+  const water = readStorageArray('omni_water');
   const pills = readStorageArray('omni_pills');
   const labs = readStorageArray('omni_lab_results') as RawLabResult[];
+  const bpLatest = latestEntry(bp);
+  const gluLatest = latestEntry(glucose);
+  const sleepLatest = latestEntry(sleep);
+  const weightLatest = latestEntry(weight);
+  const waterLatest = latestEntry(water);
+  const generatedStamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
-  const vitals: { label: string; value: string }[] = [];
-  if (bp.length > 0) vitals.push({ label: 'Latest Blood Pressure', value: `${bp[0].systolic}/${bp[0].diastolic} mmHg` });
-  if (glucose.length > 0) vitals.push({ label: 'Latest Blood Glucose', value: `${glucose[0].value} mg/dL` });
-  if (sleep.length > 0) vitals.push({ label: 'Recent Sleep', value: `${sleep[0].duration} h` });
-  if (weight.length > 0) vitals.push({ label: 'Latest Weight', value: `${weight[0].weight} kg` });
+  const vitals: { label: string; value: string; at: string }[] = [];
+  if (bpLatest) {
+    vitals.push({
+      label: 'Latest Blood Pressure',
+      value: `${bpLatest.systolic}/${bpLatest.diastolic} mmHg${bpLatest.pulse ? ` · Pulse ${bpLatest.pulse} bpm` : ''}`,
+      at: briefStamp(bpLatest),
+    });
+  }
+  if (gluLatest) {
+    vitals.push({ label: 'Latest Blood Glucose', value: `${gluLatest.value} mg/dL`, at: briefStamp(gluLatest) });
+  }
+  if (sleepLatest) {
+    vitals.push({
+      label: 'Recent Sleep',
+      value: `${sleepLatest.duration} h${sleepLatest.quality ? ` · Quality ${sleepLatest.quality}%` : ''}`,
+      at: briefStamp(sleepLatest),
+    });
+  }
+  if (weightLatest) {
+    vitals.push({
+      label: 'Latest Weight',
+      value: `${weightLatest.weight} kg${weightLatest.bmi ? ` · BMI ${weightLatest.bmi}` : ''}`,
+      at: briefStamp(weightLatest),
+    });
+  }
 
   const activeMeds = pills
     .filter((p) => p && p.name)
-    .map((p) => ({ name: String(p.name), dosage: p.dosage ? String(p.dosage) : '' }));
+    .map((p) => ({
+      name: String(p.name),
+      dosage: `${p.dosage ? String(p.dosage) : ''}${p.remainingStock !== undefined && p.remainingStock !== null ? ` (Stock: ${p.remainingStock} left)` : ''}`,
+      at: briefStamp(p),
+    }));
+
+  const organSummaries: { label: string; detail: string; at: string }[] = [];
+  const addOrgan = (label: string, detail: string, source: any[]) => {
+    const latest = latestEntry(source);
+    if (!latest) return;
+    organSummaries.push({ label, detail, at: briefStamp(latest) });
+  };
+  const gallbladder = readStorageArray('omni_gallbladder');
+  if (gallbladder.length) {
+    const l = latestEntry(gallbladder);
+    addOrgan(
+      'Gallbladder',
+      `RUQ Pain ${l?.ruqPain ?? '—'}/5, Fatty Tolerance: ${l?.fattyTolerance ?? '—'}, Stool Color: ${l?.stoolColor ?? '—'}`,
+      gallbladder
+    );
+  }
+  const spleen = readStorageArray('omni_spleen');
+  if (spleen.length) {
+    const l = latestEntry(spleen);
+    addOrgan(
+      'Spleen',
+      `LUQ Pain ${l?.upperLeftPain ?? '—'}/5, Fullness: ${l?.abdominalFullness === true ? 'Yes' : l?.abdominalFullness === false ? 'No' : '—'}`,
+      spleen
+    );
+  }
+  const largeIntestine = readStorageArray('omni_large_intestine');
+  if (largeIntestine.length) {
+    const l = latestEntry(largeIntestine);
+    addOrgan('Large Intestine', `Bristol Type ${l?.bristolType ?? '—'}, Bloating ${l?.bloatingSeverity ?? '—'}/5`, largeIntestine);
+  }
+  const smallIntestine = readStorageArray('omni_small_intestine');
+  if (smallIntestine.length) {
+    const l = latestEntry(smallIntestine);
+    addOrgan(
+      'Small Intestine',
+      `Malabsorption Score ${l?.malabsorptionScore ?? '—'}/5, Brain Fog: ${l?.brainFog === true ? 'Yes' : l?.brainFog === false ? 'No' : '—'}`,
+      smallIntestine
+    );
+  }
+  const lungs = readStorageArray('omni_lungs');
+  if (lungs.length) {
+    const l = latestEntry(lungs);
+    addOrgan(
+      'Lungs',
+      `SpO2 ${l?.oxygenSaturation ?? '—'}%, Resting Breath ${l?.restingBreathRate ?? '—'} bpm, Smoking: ${l?.smokingStatus ?? '—'}`,
+      lungs
+    );
+  }
+  const skinWounds = readStorageArray('omni_skin_wounds');
+  if (skinWounds.length) addOrgan('Skin & Wounds', `${skinWounds.length} wound(s) tracked with healing progress`, skinWounds);
+  const teethIssues = readStorageArray('omni_teeth_issues');
+  if (teethIssues.length) addOrgan('Dental', `${teethIssues.length} flagged tooth issue(s) on 32-tooth map`, teethIssues);
 
   const labDrifts = analyzeLabDrift(labs);
-  const synergyAlerts = report.insights.map((ins) => ({ title: ins.title, category: ins.category }));
-  const drugCautions = report.pharmacokinetics.activeDrugInteractions.map((i) => i.fallbackText);
-  const correlations = report.correlations.map((c) => ({
-    label: `${c.metricA} ↔ ${c.metricB}`,
+  const organStamp = (organ: string): string => {
+    if (organ === 'heart' || organ === 'bloodPressure') return bpLatest ? briefStamp(bpLatest) : generatedStamp;
+    if (organ === 'pancreas') return gluLatest ? briefStamp(gluLatest) : generatedStamp;
+    if (organ === 'brain') return sleepLatest ? briefStamp(sleepLatest) : generatedStamp;
+    if (organ === 'kidneys') return waterLatest ? briefStamp(waterLatest) : generatedStamp;
+    return generatedStamp;
+  };
+  const synergyAlerts = report.insights.map((ins) => ({
+    title: ins.title,
+    category: ins.category,
+    description: ins.description,
+    action: ins.actionableStep,
+    organ: ins.primaryOrgan,
+    at: organStamp(ins.primaryOrgan),
+  }));
+  const drugCautions = report.pharmacokinetics.activeDrugInteractions.map((i: any) => {
+    const matched = Array.isArray(i?.matchedItems) && i.matchedItems.length ? ` (${i.matchedItems.join(', ')})` : '';
+    return `${i.fallbackText}${matched}`;
+  });
+  const correlations = report.correlations.map((c: any) => ({
+    label: `${c.metricA} <-> ${c.metricB}`,
     delta: `${c.deltaValue >= 0 ? '+' : ''}${c.deltaValue}${c.deltaUnit}`,
+    summary: String(c.summary || c.fallbackSummary || ''),
+    at: generatedStamp,
   }));
 
   const evals = loadExperiments().map((exp) => evaluateExperiment(exp, todayYmd));
@@ -861,18 +1002,24 @@ export function buildDoctorVisitBrief(todayYmd: string): DoctorVisitBrief {
       ev.delta !== null
         ? `${ev.delta >= 0 ? '+' : ''}${ev.delta}${ev.unit}${ev.percentChange !== null ? ` (${ev.percentChange >= 0 ? '+' : ''}${ev.percentChange}%)` : ''}`
         : `${ev.trialCount}/${ev.experiment.durationDays}d logged`,
+    startDate: ev.experiment.startDate,
   }));
 
   const suggestedQuestions: string[] = [];
-  for (const m of labDrifts.filter((d) => d.status === 'out_of_range').slice(0, 2)) {
+  for (const alert of synergyAlerts.filter((a) => a.category === 'critical').slice(0, 3)) {
     suggestedQuestions.push(
-      `My latest ${m.testName} is ${m.latestValue} ${m.unit} (outside reference range). Should we retest or adjust my plan?`
+      `Critical finding in ${alert.organ || 'a body system'}: ${alert.title} — ${alert.description} What should I do next?`
     );
   }
-  for (const m of labDrifts.filter((d) => d.status === 'drifting_toward_high' || d.status === 'drifting_toward_low').slice(0, 2)) {
+  for (const m of labDrifts.filter((d) => d.status === 'out_of_range').slice(0, 3)) {
+    suggestedQuestions.push(
+      `My latest ${m.testName} is ${m.latestValue} ${m.unit} (outside reference range, last result ${m.points[m.points.length - 1]?.date || 'unknown date'}). Should we retest or adjust my plan?`
+    );
+  }
+  for (const m of labDrifts.filter((d) => d.status === 'drifting_toward_high' || d.status === 'drifting_toward_low').slice(0, 3)) {
     const dir = m.boundarySide === 'high' ? 'upper' : 'lower';
     suggestedQuestions.push(
-      `${m.testName} is trending toward the ${dir} limit (${m.slopePerMonth && m.slopePerMonth > 0 ? '+' : ''}${m.slopePerMonth} ${m.unit}/mo, ~${m.projectedDaysToBoundary} days at current pace). What preventive step makes sense now?`
+      `${m.testName} is trending toward the ${dir} limit (${m.slopePerMonth && m.slopePerMonth > 0 ? '+' : ''}${m.slopePerMonth} ${m.unit}/mo, ~${m.projectedDaysToBoundary} days at current pace, latest ${m.points[m.points.length - 1]?.date || 'unknown date'}). What preventive step makes sense now?`
     );
   }
   if (drugCautions.length > 0) {
@@ -880,9 +1027,9 @@ export function buildDoctorVisitBrief(todayYmd: string): DoctorVisitBrief {
       `Can we review optimal spacing for my active supplements/medications (${drugCautions.length} timing interaction(s) flagged)?`
     );
   }
-  if (bp.length > 0 && Number(bp[0].systolic) >= 135) {
+  if (bpLatest && Number(bpLatest.systolic) >= 135) {
     suggestedQuestions.push(
-      `My latest logged blood pressure is ${bp[0].systolic}/${bp[0].diastolic} mmHg. Should I run a structured 7-day AM/PM cuff check?`
+      `My latest logged blood pressure is ${bpLatest.systolic}/${bpLatest.diastolic} mmHg (${briefStamp(bpLatest)}). Should I run a structured 7-day AM/PM cuff check?`
     );
   }
   if (suggestedQuestions.length === 0) {
@@ -895,6 +1042,7 @@ export function buildDoctorVisitBrief(todayYmd: string): DoctorVisitBrief {
     activeMeds,
     labDrifts,
     synergyAlerts,
+    organSummaries,
     drugCautions,
     correlations,
     experiments,
@@ -909,13 +1057,27 @@ export function formatVisitBriefMarkdown(brief: DoctorVisitBrief): string {
     '',
   ];
 
-  lines.push('## Latest Vitals');
+  lines.push('## Findings & Cascade Alerts');
+  if (brief.synergyAlerts.length === 0) lines.push('- No cross-organ alerts.');
+  else {
+    for (const a of brief.synergyAlerts) {
+      lines.push(`- **[${a.category.toUpperCase()}] ${a.title}** (${a.organ || 'system'}, ${a.at})`);
+      if (a.description) lines.push(`  - Finding: ${a.description}`);
+      if (a.action) lines.push(`  - Action: ${a.action}`);
+    }
+  }
+
+  lines.push('', '## Latest Vitals');
   if (brief.vitals.length === 0) lines.push('- No vitals logged yet.');
-  else brief.vitals.forEach((v) => lines.push(`- **${v.label}:** ${v.value}`));
+  else brief.vitals.forEach((v) => lines.push(`- **${v.label}:** ${v.value}${v.at ? ` (${v.at})` : ''}`));
 
   lines.push('', '## Active Medications & Supplements');
   if (brief.activeMeds.length === 0) lines.push('- None listed.');
-  else brief.activeMeds.forEach((m) => lines.push(`- ${m.name}${m.dosage ? ` — ${m.dosage}` : ''}`));
+  else brief.activeMeds.forEach((m) => lines.push(`- ${m.name}${m.dosage ? ` — ${m.dosage}` : ''}${m.at ? ` (${m.at})` : ''}`));
+
+  lines.push('', '## Organ & System Status');
+  if (brief.organSummaries.length === 0) lines.push('- No organ-specific diary entries recorded.');
+  else brief.organSummaries.forEach((o) => lines.push(`- **${o.label}:** ${o.detail}${o.at ? ` (${o.at})` : ''}`));
 
   lines.push('', '## Lab Drift Velocity');
   if (brief.labDrifts.length === 0) lines.push('- No lab results recorded.');
@@ -923,7 +1085,8 @@ export function formatVisitBriefMarkdown(brief: DoctorVisitBrief): string {
     for (const d of brief.labDrifts) {
       const trend = d.slopePerMonth !== null ? ` (${d.slopePerMonth >= 0 ? '+' : ''}${d.slopePerMonth} ${d.unit}/mo)` : '';
       const proj = d.projectedDaysToBoundary !== null ? ` · ~${d.projectedDaysToBoundary}d to ${d.boundarySide} limit` : '';
-      lines.push(`- **${d.testName}:** ${d.latestValue} ${d.unit}${trend}${proj} [${d.status}]`);
+      const lastDate = d.points[d.points.length - 1]?.date || '';
+      lines.push(`- **${d.testName}:** ${d.latestValue} ${d.unit}${trend}${proj} · latest ${lastDate || 'unknown date'}${d.normalMin !== undefined || d.normalMax !== undefined ? ` · ref ${d.normalMin ?? '—'}-${d.normalMax ?? '—'} ${d.unit}` : ''} [${d.status}]`);
     }
   }
 
@@ -934,12 +1097,12 @@ export function formatVisitBriefMarkdown(brief: DoctorVisitBrief): string {
 
   if (brief.correlations.length > 0) {
     lines.push('', '## Empirical Personal Correlations');
-    brief.correlations.forEach((c) => lines.push(`- **${c.label}:** ${c.delta}`));
+    brief.correlations.forEach((c) => lines.push(`- **${c.label}:** ${c.delta}${c.summary ? ` — ${c.summary}` : ''}${c.at ? ` (${c.at})` : ''}`));
   }
 
   if (brief.experiments.length > 0) {
     lines.push('', '## N-of-1 Self-Experiments');
-    brief.experiments.forEach((e) => lines.push(`- **${e.title}:** ${e.verdict} (${e.deltaText})`));
+    brief.experiments.forEach((e) => lines.push(`- **${e.title}:** ${e.verdict} (${e.deltaText}) · started ${e.startDate}`));
   }
 
   lines.push('', '## Questions to Ask My Doctor');

@@ -33,7 +33,8 @@ const ALL_OMNI_KEYS = [
   'omni_barbershop', 'omni_hand_gesture', 'omni_hygiene',
   'omni_custom_habits', 'omni_custom_foods',
   'omni_user_name', 'omni_user_height', 'omni_settings',
-  'omni_cloud_config', 'theme',
+  'omni_cloud_config', 'theme', 'omni_core_v1',
+  'omni_health_ingest_v1', 'omni_health_mapping',
 ];
 
 // Get all saved backups
@@ -136,6 +137,7 @@ export const exportBackupToZip = async (backupId: string): Promise<boolean> => {
     'lifestyle': ['omni_caffeine', 'omni_salt_sugar', 'omni_hygiene', 'omni_barbershop', 'omni_meditation_sessions', 'omni_hand_gesture', 'omni_hair', 'omni_bone_cracking', 'omni_forgetfulness'],
     'growth': ['omni_readings', 'omni_writings', 'omni_fun_activities', 'omni_social_interactions'],
     'voice': ['omni_voice_commands', 'omni_voice_recordings'],
+    'notes_tasks': ['omni_core_v1'],
     'settings': ['omni_user_name', 'omni_user_height', 'omni_settings', 'omni_cloud_config', 'theme'],
   };
 

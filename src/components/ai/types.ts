@@ -29,6 +29,14 @@ export type ProviderKey =
   | 'grok'
   | 'lmstudio'
   | 'ollama'
+  | 'atomicchat'
+  | 'vllm'
+  | 'llamacpp'
+  | 'openrouter'
+  | 'groq'
+  | 'mistral'
+  | 'together'
+  | 'perplexity'
   | 'custom';
 
 export interface AISettings {
@@ -36,4 +44,5 @@ export interface AISettings {
   defaultProvider: ProviderKey;
   maxTokens: number;
   temperature: number;
+  enableTools?: boolean;
 }

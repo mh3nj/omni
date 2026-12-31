@@ -1,4 +1,5 @@
 import type { AIConversation, AIMessage, AISettings, ProviderKey } from './types';
+import { anthropicToolSchemas, callOmniTool, geminiToolSchemas, openAiToolSchemas } from '../../utils/omniTools';
 export type { AIConversation, AIMessage, AISettings, ProviderKey };
 
 // Default settings
@@ -9,13 +10,22 @@ export const defaultAISettings: AISettings = {
     google: { apiKey: '', model: 'gemini-pro' },
     deepseek: { apiKey: '', model: 'deepseek-chat' },
     grok: { apiKey: '', model: 'grok-1' },
+    openrouter: { apiKey: '', model: 'openrouter/auto' },
+    groq: { apiKey: '', model: 'llama-3.3-70b-versatile' },
+    mistral: { apiKey: '', model: 'mistral-small-latest' },
+    together: { apiKey: '', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo' },
+    perplexity: { apiKey: '', model: 'sonar' },
     lmstudio: { apiKey: 'lm-studio', baseUrl: 'http://localhost:1234/v1', model: 'default' },
     ollama: { apiKey: 'ollama', baseUrl: 'http://localhost:11434/v1', model: '' },
+    atomicchat: { apiKey: 'atomic-chat', baseUrl: 'http://127.0.0.1:1337/v1', model: 'default' },
+    vllm: { apiKey: 'vllm', baseUrl: 'http://localhost:8000/v1', model: '' },
+    llamacpp: { apiKey: 'llamacpp', baseUrl: 'http://localhost:8080/v1', model: '' },
     custom: { apiKey: '', baseUrl: '', model: '' },
   },
   defaultProvider: 'openai',
   maxTokens: 1000,
   temperature: 0.7,
+  enableTools: true,
 };
 
 const STORAGE_KEYS = {
@@ -34,7 +44,18 @@ export const saveChats = (chats: AIConversation[]) => {
 
 export const loadSettings = (): AISettings => {
   const data = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-  return data ? { ...defaultAISettings, ...JSON.parse(data) } : defaultAISettings;
+  if (!data) return defaultAISettings;
+  try {
+    const parsed = JSON.parse(data);
+    return {
+      ...defaultAISettings,
+      ...parsed,
+      providers: { ...defaultAISettings.providers, ...(parsed.providers || {}) },
+      enableTools: parsed.enableTools !== false,
+    };
+  } catch {
+    return defaultAISettings;
+  }
 };
 
 export const saveSettings = (settings: AISettings) => {
@@ -107,40 +128,119 @@ export const sendMessage = async (
   const maxTokens = settings.maxTokens;
   const temperature = settings.temperature;
   const model = providerSettings.model || '';
+  const useTools = settings.enableTools !== false;
+  const token = providerSettings.apiKey || '';
 
   switch (provider) {
-    case 'openai':
-      return callOpenAICompatible('https://api.openai.com/v1/chat/completions', providerSettings.apiKey, model || 'gpt-3.5-turbo', messages, maxTokens, temperature, abortSignal, onChunk);
-    case 'anthropic':
-      return callAnthropic(providerSettings.apiKey, model || 'claude-3-haiku-20240307', messages, maxTokens, temperature, abortSignal, onChunk);
-    case 'google':
-      return callGoogle(providerSettings.apiKey, model || 'gemini-pro', messages, maxTokens, temperature, abortSignal, onChunk);
-    case 'deepseek':
-      return callOpenAICompatible('https://api.deepseek.com/chat/completions', providerSettings.apiKey, model || 'deepseek-chat', messages, maxTokens, temperature, abortSignal, onChunk);
-    case 'grok':
-      return callOpenAICompatible('https://api.x.ai/v1/chat/completions', providerSettings.apiKey, model || 'grok-1', messages, maxTokens, temperature, abortSignal, onChunk);
+    case 'openai': {
+      const url = 'https://api.openai.com/v1/chat/completions';
+      const m = model || 'gpt-3.5-turbo';
+      if (useTools) {
+        try {
+          return await callOpenAIWithTools(url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+        } catch (err) {
+          toolFallbackCheck(err, abortSignal);
+        }
+      }
+      return callOpenAICompatible(url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+    }
+    case 'anthropic': {
+      const m = model || 'claude-3-haiku-20240307';
+      if (useTools) {
+        try {
+          return await callAnthropicWithTools(token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+        } catch (err) {
+          toolFallbackCheck(err, abortSignal);
+        }
+      }
+      return callAnthropic(token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+    }
+    case 'google': {
+      const m = model || 'gemini-pro';
+      if (useTools) {
+        try {
+          return await callGoogleWithTools(token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+        } catch (err) {
+          toolFallbackCheck(err, abortSignal);
+        }
+      }
+      return callGoogle(token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+    }
+    case 'deepseek': {
+      const url = 'https://api.deepseek.com/chat/completions';
+      const m = model || 'deepseek-chat';
+      if (useTools) {
+        try {
+          return await callOpenAIWithTools(url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+        } catch (err) {
+          toolFallbackCheck(err, abortSignal);
+        }
+      }
+      return callOpenAICompatible(url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+    }
+    case 'grok': {
+      const url = 'https://api.x.ai/v1/chat/completions';
+      const m = model || 'grok-1';
+      if (useTools) {
+        try {
+          return await callOpenAIWithTools(url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+        } catch (err) {
+          toolFallbackCheck(err, abortSignal);
+        }
+      }
+      return callOpenAICompatible(url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+    }
+    case 'openrouter':
+    case 'groq':
+    case 'mistral':
+    case 'together':
+    case 'perplexity': {
+      const endpoints: Record<string, { url: string; model: string }> = {
+        openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/auto' },
+        groq: { url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
+        mistral: { url: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' },
+        together: { url: 'https://api.together.xyz/v1/chat/completions', model: 'meta-llama/Llama-3.3-70B-Instruct-Turbo' },
+        perplexity: { url: 'https://api.perplexity.ai/chat/completions', model: 'sonar' },
+      };
+      const endpoint = endpoints[provider];
+      const m = model || endpoint.model;
+      if (useTools) {
+        try {
+          return await callOpenAIWithTools(endpoint.url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+        } catch (err) {
+          toolFallbackCheck(err, abortSignal);
+        }
+      }
+      return callOpenAICompatible(endpoint.url, token, m, messages, maxTokens, temperature, abortSignal, onChunk);
+    }
     case 'lmstudio':
     case 'ollama':
+    case 'atomicchat':
+    case 'vllm':
+    case 'llamacpp':
     case 'custom': {
       const baseUrl = providerSettings.baseUrl;
       if (!baseUrl) {
         throw new Error('Base URL not set for provider: ' + provider);
       }
-      // Normalize: ensure the URL ends with /v1/chat/completions
       let normalized = baseUrl.replace(/\/+$/, '');
-      // If base URL doesn't end with /v1, append it for known local providers
-      if ((provider === 'lmstudio' || provider === 'ollama') && !normalized.endsWith('/v1')) {
+      if (['lmstudio', 'ollama', 'atomicchat', 'vllm', 'llamacpp'].includes(provider) && !normalized.endsWith('/v1')) {
         normalized += '/v1';
       }
       const url = normalized + '/chat/completions';
-      // For local providers, try streaming first; if it fails, fall back to non-streaming
+      const key = providerSettings.apiKey || 'none';
+      if (useTools) {
+        try {
+          return await callOpenAIWithTools(url, key, model, messages, maxTokens, temperature, abortSignal, onChunk, true);
+        } catch (err) {
+          toolFallbackCheck(err, abortSignal);
+        }
+      }
       if (onChunk) {
         try {
-          return await callOpenAICompatible(url, providerSettings.apiKey || 'none', model, messages, maxTokens, temperature, abortSignal, onChunk);
+          return await callOpenAICompatible(url, key, model, messages, maxTokens, temperature, abortSignal, onChunk);
         } catch (err) {
-          // If streaming failed (e.g. CORS, server doesn't support SSE), retry without streaming
-          const fullText = await callOpenAICompatible(url, providerSettings.apiKey || 'none', model, messages, maxTokens, temperature, abortSignal);
-          // Simulate chunked output for the UI
+          const fullText = await callOpenAICompatible(url, key, model, messages, maxTokens, temperature, abortSignal);
           const words = fullText.split(/(\s+)/);
           for (let i = 0; i < words.length; i++) {
             onChunk(words[i]);
@@ -148,7 +248,7 @@ export const sendMessage = async (
           return fullText;
         }
       }
-      return callOpenAICompatible(url, providerSettings.apiKey || 'none', model, messages, maxTokens, temperature, abortSignal);
+      return callOpenAICompatible(url, key, model, messages, maxTokens, temperature, abortSignal);
     }
     default:
       throw new Error('Unsupported provider: ' + provider);
@@ -263,7 +363,7 @@ async function callOpenAICompatible(url: string, apiKey: string, model: string, 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (apiKey && apiKey !== 'none' && apiKey !== 'lm-studio' && apiKey !== 'ollama') {
+  if (apiKey && apiKey !== 'none' && apiKey !== 'lm-studio' && apiKey !== 'ollama' && apiKey !== 'atomic-chat' && apiKey !== 'vllm' && apiKey !== 'llamacpp') {
     headers['Authorization'] = `Bearer ${apiKey}`;
   }
 
@@ -338,3 +438,215 @@ async function callOpenAICompatible(url: string, apiKey: string, model: string, 
     return data.choices[0]?.message?.content || '';
   }
 }
+
+// ── Tool calling loops (Omni tools: health data, tasks, notes, reports) ──
+
+async function runTool(name: string, args: Record<string, unknown>): Promise<{ result: Record<string, unknown>; isError: boolean }> {
+  try {
+    const result = await callOmniTool(name, args);
+    return { result, isError: result.ok === false };
+  } catch (err) {
+    return { result: { ok: false, error: err instanceof Error ? err.message : String(err) }, isError: true };
+  }
+}
+
+function emitChunks(onChunk: ((chunk: string) => void) | undefined, text: string) {
+  if (!onChunk || !text) return;
+  const words = text.split(' ');
+  words.forEach((word, i) => onChunk(i === words.length - 1 ? word : word + ' '));
+}
+
+async function postToolJson(
+  url: string,
+  headers: Record<string, string>,
+  body: Record<string, unknown>,
+  signal?: AbortSignal
+): Promise<any> {
+  const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
+  let data: any = null;
+  try {
+    data = await response.json();
+  } catch (_) {
+    // ignore parse errors
+  }
+  if (!response.ok) {
+    const message =
+      data?.error?.message ||
+      (typeof data?.error === 'string' ? data.error : '') ||
+      data?.message ||
+      `API error (${response.status})`;
+    throw new Error(message);
+  }
+  return data || {};
+}
+
+async function callOpenAIWithTools(
+  url: string,
+  apiKey: string,
+  model: string,
+  messages: AIMessage[],
+  maxTokens: number,
+  temperature: number,
+  signal?: AbortSignal,
+  onChunk?: (chunk: string) => void,
+  isLocal = false
+): Promise<string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (apiKey && apiKey !== 'none' && apiKey !== 'lm-studio' && apiKey !== 'ollama' && apiKey !== 'atomic-chat' && apiKey !== 'vllm' && apiKey !== 'llamacpp') {
+    headers['Authorization'] = `Bearer ${apiKey}`;
+  }
+  const chat: any[] = messages.map((m) => ({ role: m.role, content: m.content }));
+  let finalText = '';
+  for (let round = 0; round < 12; round++) {
+    const body: Record<string, unknown> = {
+      model: model || 'default',
+      messages: chat,
+      temperature,
+      stream: false,
+      tools: openAiToolSchemas(),
+      tool_choice: 'auto',
+    };
+    if (maxTokens > 0 && !isLocal) body.max_tokens = maxTokens;
+    const data = await postToolJson(url, headers, body, signal);
+    const message = data.choices?.[0]?.message;
+    if (!message) break;
+    const toolCalls: any[] = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+    const content = typeof message.content === 'string' ? message.content : '';
+    if (!toolCalls.length) {
+      finalText = content;
+      break;
+    }
+    chat.push({ role: 'assistant', content, tool_calls: toolCalls });
+    for (const call of toolCalls) {
+      const name = call.function?.name || '';
+      let args: Record<string, unknown> = {};
+      let parseError = '';
+      try {
+        const raw = call.function?.arguments;
+        if (typeof raw === 'string' && raw.trim()) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') args = parsed;
+        } else if (raw && typeof raw === 'object') {
+          args = raw;
+        }
+      } catch (_) {
+        parseError = `Invalid JSON arguments for tool ${name}`;
+      }
+      const toolResult = parseError
+        ? { ok: false, error: parseError }
+        : (await runTool(name, args)).result;
+      chat.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(toolResult) });
+    }
+    if (round === 11) finalText = content || 'I could not finish the tool steps. Please try again.';
+  }
+  emitChunks(onChunk, finalText);
+  return finalText;
+}
+
+async function callAnthropicWithTools(
+  apiKey: string,
+  model: string,
+  messages: AIMessage[],
+  maxTokens: number,
+  temperature: number,
+  signal?: AbortSignal,
+  onChunk?: (chunk: string) => void
+): Promise<string> {
+  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+  const chat: any[] = messages.filter((m) => m.role !== 'system').map((m) => ({ role: m.role, content: m.content }));
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-api-key': apiKey,
+    'anthropic-version': '2023-06-01',
+  };
+  let finalText = '';
+  for (let round = 0; round < 12; round++) {
+    const body: Record<string, unknown> = {
+      model,
+      messages: chat,
+      max_tokens: maxTokens,
+      temperature,
+      tools: anthropicToolSchemas(),
+    };
+    if (system) body.system = system;
+    const data = await postToolJson('https://api.anthropic.com/v1/messages', headers, body, signal);
+    const blocks: any[] = Array.isArray(data.content) ? data.content : [];
+    const toolUses = blocks.filter((block) => block.type === 'tool_use');
+    const text = blocks.filter((block) => block.type === 'text').map((block) => block.text || '').join('');
+    if (!toolUses.length) {
+      finalText = text;
+      break;
+    }
+    chat.push({ role: 'assistant', content: blocks });
+    const results: any[] = [];
+    for (const block of toolUses) {
+      const { result, isError } = await runTool(String(block.name || ''), block.input && typeof block.input === 'object' ? block.input : {});
+      results.push({
+        type: 'tool_result',
+        tool_use_id: block.id,
+        content: JSON.stringify(result),
+        is_error: isError,
+      });
+    }
+    chat.push({ role: 'user', content: results });
+    if (round === 11) finalText = text || 'I could not finish the tool steps. Please try again.';
+  }
+  emitChunks(onChunk, finalText);
+  return finalText;
+}
+
+async function callGoogleWithTools(
+  apiKey: string,
+  model: string,
+  messages: AIMessage[],
+  maxTokens: number,
+  temperature: number,
+  signal?: AbortSignal,
+  onChunk?: (chunk: string) => void
+): Promise<string> {
+  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+  const chat: any[] = messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] }));
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model || 'gemini-pro'}:generateContent?key=${apiKey}`;
+  let finalText = '';
+  for (let round = 0; round < 12; round++) {
+    const body: Record<string, unknown> = {
+      contents: chat,
+      generationConfig: { temperature, maxOutputTokens: maxTokens },
+      tools: [{ functionDeclarations: geminiToolSchemas() }],
+    };
+    if (system) body.systemInstruction = { parts: [{ text: system }] };
+    const data = await postToolJson(url, { 'Content-Type': 'application/json' }, body, signal);
+    const candidate = data.candidates?.[0];
+    if (!candidate) break;
+    const parts: any[] = Array.isArray(candidate.content?.parts) ? candidate.content.parts : [];
+    const calls = parts.filter((part) => part.functionCall);
+    const text = parts.filter((part) => typeof part.text === 'string').map((part) => part.text).join('');
+    if (!calls.length) {
+      finalText = text;
+      break;
+    }
+    chat.push({ role: 'model', parts });
+    const functionResponses: any[] = [];
+    for (const part of calls) {
+      const name = String(part.functionCall?.name || '');
+      const input = part.functionCall?.args && typeof part.functionCall.args === 'object' ? part.functionCall.args : {};
+      const { result } = await runTool(name, input);
+      functionResponses.push({ functionResponse: { name, response: result } });
+    }
+    chat.push({ role: 'user', parts: functionResponses });
+    if (round === 11) finalText = text || 'I could not finish the tool steps. Please try again.';
+  }
+  emitChunks(onChunk, finalText);
+  return finalText;
+}
+
+function toolFallbackCheck(err: unknown, signal?: AbortSignal): void {
+  if (signal?.aborted) throw err;
+  const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  const unsupported =
+    msg.includes('tool') || msg.includes('function') || msg.includes('unsupported') || msg.includes('not supported');
+  if (!unsupported) throw err;
+}
+

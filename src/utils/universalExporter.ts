@@ -1,4 +1,5 @@
 import type { OmniData } from './dataManager';
+import { buildClinicalPrintHtml } from './clinicalReport';
 import { formatGlucose, formatWater, formatWeight, getTodayLocalDate, getUserPrefs } from './omniStore';
 
 type TFunction = (key: string, options?: Record<string, unknown>) => string;
@@ -364,120 +365,8 @@ export function exportToClinicalPDF(data: OmniData, options: ExportFilterOptions
     document.body.appendChild(container);
   }
 
-  const prefs = getUserPrefs();
-  const t = options.t;
-  const dir = options.isRTL ? 'rtl' : 'ltr';
-  const align = options.isRTL ? 'right' : 'left';
-  const user = escapeHtml(options.userName || data.userName || tr(t, 'common.user', 'Omni User'));
-  const now = new Date();
-  const noData = escapeHtml(tr(t, 'status.no_data', 'No Data'));
-
-  const bpItems = filterEntries(data.bloodPressure || [], 'date', options.dateRange);
-  const gluItems = filterEntries(data.glucose || [], 'date', options.dateRange);
-  const sleepItems = filterEntries(data.sleep || [], 'date', options.dateRange);
-
-  const bpLatest = bpItems[0];
-  const gluLatest = gluItems[0];
-  const sleepLatest = sleepItems[0];
-
-  const rowsHtml = [
-    ...bpItems.slice(0, 15).map((bp) => `
-      <tr>
-        <td>${escapeHtml(bp.date || '—')} ${escapeHtml(bp.time || '')}</td>
-        <td>${escapeHtml(tr(t, 'organs.heart', 'Cardiovascular'))}</td>
-        <td><strong>${escapeHtml(`${bp.systolic}/${bp.diastolic} mmHg`)}</strong></td>
-        <td>${escapeHtml(bp.pulse ? `${bp.pulse} bpm` : '—')}</td>
-      </tr>`),
-    ...gluItems.slice(0, 15).map((g) => `
-      <tr>
-        <td>${escapeHtml(g.date || '—')} ${escapeHtml(g.time || '')}</td>
-        <td>${escapeHtml(tr(t, 'organs.pancreas', 'Metabolic'))}</td>
-        <td><strong>${escapeHtml(`${formatGlucose(g.value, prefs.glucoseUnit)} ${prefs.glucoseUnit}`)}</strong></td>
-        <td>${escapeHtml(g.notes || g.mealType || '—')}</td>
-      </tr>`),
-  ].join('');
-
-  container.innerHTML = `
-    <style>
-      @media screen { #${containerId} { display: none; } }
-      @media print {
-        body > *:not(#${containerId}) { display: none !important; }
-        #${containerId} {
-          display: block !important;
-          direction: ${dir};
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          padding: 18mm;
-          font-family: 'Segoe UI', 'Estedad', 'Noto Sans SC', 'Noto Sans KR', 'Noto Sans JP', Arial, sans-serif;
-          color: #000;
-          background: #fff;
-        }
-        .print-header { border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
-        .print-title { font-size: 20pt; font-weight: 800; }
-        .print-meta { font-size: 9pt; color: #333; text-align: ${options.isRTL ? 'left' : 'right'}; line-height: 1.5; }
-        .print-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
-        .print-card { border: 1px solid #bbb; padding: 10px; border-radius: 6px; }
-        .print-card-title { font-size: 8pt; text-transform: uppercase; font-weight: bold; color: #555; margin-bottom: 4px; }
-        .print-card-val { font-size: 14pt; font-weight: bold; font-variant-numeric: tabular-nums; }
-        table.print-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 8.5pt; }
-        table.print-table th, table.print-table td { border: 1px solid #ccc; padding: 6px 8px; text-align: ${align}; }
-        table.print-table th { background: #f2f2f2; font-weight: bold; }
-        .doctor-notes-box { border: 1px dashed #888; border-radius: 4px; height: 80px; margin-top: 20px; padding: 8px; font-size: 8pt; color: #666; }
-        .signature-row { display: flex; justify-content: space-between; margin-top: 36px; font-size: 9pt; }
-        .signature-line { border-top: 1px solid #000; width: 220px; padding-top: 4px; text-align: center; }
-      }
-    </style>
-    <div class="print-header">
-      <div>
-        <div class="print-title">${escapeHtml(tr(t, 'export_doc.title', 'OMNI MEDICAL BRIEFING'))}</div>
-        <div style="font-size: 9.5pt; color: #444; margin-top: 2px;">${escapeHtml(tr(t, 'app.tagline', 'Personal Health & Biometric Record'))}</div>
-      </div>
-      <div class="print-meta">
-        <strong>${escapeHtml(tr(t, 'export_doc.patient', 'Patient'))}:</strong> ${user}<br>
-        <strong>${escapeHtml(tr(t, 'export_doc.generated', 'Generated'))}:</strong> ${escapeHtml(now.toLocaleString())}
-      </div>
-    </div>
-
-    <div class="print-grid">
-      <div class="print-card">
-        <div class="print-card-title">${escapeHtml(tr(t, 'blood_pressure.title', 'Blood Pressure'))}</div>
-        <div class="print-card-val">${bpLatest ? escapeHtml(`${bpLatest.systolic}/${bpLatest.diastolic} mmHg`) : noData}</div>
-        <div style="font-size: 7.5pt; color: #555; margin-top: 2px;">${bpLatest?.pulse ? escapeHtml(`${bpLatest.pulse} bpm`) : '—'}</div>
-      </div>
-      <div class="print-card">
-        <div class="print-card-title">${escapeHtml(tr(t, 'dashboard.sleep', 'Sleep'))}</div>
-        <div class="print-card-val">${sleepLatest ? escapeHtml(`${sleepLatest.duration} h`) : noData}</div>
-        <div style="font-size: 7.5pt; color: #555; margin-top: 2px;">${sleepLatest?.quality ? escapeHtml(`${sleepLatest.quality}%`) : '—'}</div>
-      </div>
-      <div class="print-card">
-        <div class="print-card-title">${escapeHtml(tr(t, 'glucose.title', 'Blood Glucose'))}</div>
-        <div class="print-card-val">${gluLatest ? escapeHtml(`${formatGlucose(gluLatest.value, prefs.glucoseUnit)} ${prefs.glucoseUnit}`) : noData}</div>
-        <div style="font-size: 7.5pt; color: #555; margin-top: 2px;">${gluLatest?.date ? escapeHtml(gluLatest.date) : '—'}</div>
-      </div>
-    </div>
-
-    <div style="font-size: 10.5pt; font-weight: bold; margin-top: 14px;">${escapeHtml(tr(t, 'export_doc.logs', 'RECORDED ENTRIES'))}</div>
-    <table class="print-table">
-      <thead>
-        <tr>
-          <th>${escapeHtml(tr(t, 'export_doc.date', 'Date'))}</th>
-          <th>${escapeHtml(tr(t, 'export_doc.system', 'System'))}</th>
-          <th>${escapeHtml(tr(t, 'export_doc.reading', 'Reading'))}</th>
-          <th>${escapeHtml(tr(t, 'export_doc.notes', 'Notes'))}</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml || `<tr><td colspan="4" style="text-align:center;color:#666;">${noData}</td></tr>`}
-      </tbody>
-    </table>
-
-    <div class="doctor-notes-box">${escapeHtml(tr(t, 'export_doc.notes', 'Clinician Notes'))}:</div>
-    <div class="signature-row">
-      <div class="signature-line">${escapeHtml(tr(t, 'export_doc.patient', 'Patient'))}</div>
-      <div class="signature-line">${escapeHtml(tr(t, 'export_doc.signature', 'Physician Signature'))}</div>
-    </div>
-  `;
-
+  // Replace previous partial BP/glucose-only print with the complete clinical
+  // dossier: all selected trackers, all entries, date + time + details.
+  container.innerHTML = buildClinicalPrintHtml(data, options, containerId);
   window.print();
 }

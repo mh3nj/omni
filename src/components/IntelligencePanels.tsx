@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getTodayLocalDate, subscribeOmniData } from '../utils/omniStore';
+import { exportAllData, getSettings } from '../utils/dataManager';
+import { exportToClinicalPDF } from '../utils/universalExporter';
 import {
   buildDoctorVisitBrief,
   buildRootCauseReplay,
@@ -619,7 +621,7 @@ const DriftSparkline: React.FC<{ marker: LabDriftMarker }> = ({ marker }) => {
 };
 
 export const LabDriftBriefPanel: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [version, setVersion] = useState(0);
   const [copied, setCopied] = useState(false);
 
@@ -647,6 +649,28 @@ export const LabDriftBriefPanel: React.FC = () => {
     a.download = `omni-visit-brief-${today}.md`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handlePrintDossier = () => {
+    let from = '';
+    let to = '';
+    let userName = '';
+    try {
+      from = localStorage.getItem('omni_report_from') || '';
+      to = localStorage.getItem('omni_report_to') || '';
+      userName = localStorage.getItem('omni_user_name') || '';
+    } catch {}
+    const settings = getSettings();
+    const selected = settings.selectedTrackersForExport && settings.selectedTrackersForExport.length
+      ? settings.selectedTrackersForExport
+      : [];
+    exportToClinicalPDF(exportAllData(), {
+      selectedTrackers: selected,
+      dateRange: from || to ? { from, to } : undefined,
+      userName: userName || undefined,
+      isRTL: i18n.language === 'fa' || i18n.language === 'ar',
+      t,
+    });
   };
 
   return (
@@ -718,6 +742,11 @@ export const LabDriftBriefPanel: React.FC = () => {
                           ~{m.projectedDaysToBoundary}d → {m.boundarySide}
                         </span>
                       )}
+                      {m.points.length > 0 && (
+                        <span dir="ltr" style={{ color: 'var(--text-muted)' }}>
+                          {t('export_doc.date', { defaultValue: 'Date' })}: {m.points[m.points.length - 1].date}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <DriftSparkline marker={m} />
@@ -764,25 +793,66 @@ export const LabDriftBriefPanel: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
-              className="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold"
+              onClick={handlePrintDossier}
+              title={t('synergy.print_dossier', { defaultValue: 'Print Doctor Dossier' })}
+              className="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1.5"
               style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-medium)', color: 'var(--text-primary)' }}
             >
               <i className="fa-solid fa-print" />
+              <span>{t('synergy.print_dossier', { defaultValue: 'Print Doctor Dossier' })}</span>
             </button>
           </div>
         </div>
 
         <div className="space-y-3 text-xs">
+          {brief.synergyAlerts.length > 0 && (
+            <div className="p-3 rounded-xl border space-y-2" style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-light)' }}>
+              <div className="font-bold uppercase text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                {t('intel.brief_alerts', { defaultValue: 'Findings & Alerts' })}
+              </div>
+              <div className="space-y-2">
+                {brief.synergyAlerts.map((a, i) => {
+                  const bad = a.category === 'critical';
+                  return (
+                    <div
+                      key={`${a.title}-${i}`}
+                      className="p-2.5 rounded-lg border space-y-1"
+                      style={{
+                        background: bad ? 'var(--status-bad-bg)' : 'var(--status-warn-bg)',
+                        borderColor: bad ? 'var(--status-bad-text)' : 'var(--status-warn-text)',
+                      }}
+                    >
+                      <div className="font-bold text-[11px]" style={{ color: bad ? 'var(--status-bad-text)' : 'var(--status-warn-text)' }}>
+                        {a.category.toUpperCase()} · {a.title}
+                      </div>
+                      {a.description && (
+                        <div style={{ color: 'var(--text-primary)' }}>{a.description}</div>
+                      )}
+                      {a.action && (
+                        <div style={{ color: 'var(--text-secondary)' }}>
+                          <strong>{t('synergy.protocol', { defaultValue: 'Protocol' })}:</strong> {a.action}
+                        </div>
+                      )}
+                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                        {a.organ ? `${a.organ} · ` : ''}{a.at}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {brief.vitals.length > 0 && (
             <div className="p-3 rounded-xl border space-y-1.5" style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-light)' }}>
               <div className="font-bold uppercase text-[10px]" style={{ color: 'var(--text-muted)' }}>
                 {t('intel.brief_vitals', { defaultValue: 'Latest Vitals' })}
               </div>
-              <div className="grid grid-cols-2 gap-1.5 tabular-nums">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 tabular-nums">
                 {brief.vitals.map((v) => (
                   <div key={v.label} style={{ color: 'var(--text-secondary)' }}>
                     {v.label}: <strong style={{ color: 'var(--text-primary)' }}>{v.value}</strong>
+                    {v.at && <span className="text-[10px] block" style={{ color: 'var(--text-muted)' }}>{v.at}</span>}
                   </div>
                 ))}
               </div>
@@ -801,8 +871,69 @@ export const LabDriftBriefPanel: React.FC = () => {
                     className="px-2 py-0.5 rounded-md border text-[11px]"
                     style={{ background: 'var(--surface)', borderColor: 'var(--border-light)', color: 'var(--text-primary)' }}
                   >
-                    {m.name}{m.dosage ? ` · ${m.dosage}` : ''}
+                    {m.name}{m.dosage ? ` · ${m.dosage}` : ''}{m.at ? ` · ${m.at}` : ''}
                   </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {brief.organSummaries.length > 0 && (
+            <div className="p-3 rounded-xl border space-y-1.5" style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-light)' }}>
+              <div className="font-bold uppercase text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                {t('intel.brief_organs', { defaultValue: 'Organ & System Status' })}
+              </div>
+              <div className="space-y-1">
+                {brief.organSummaries.map((o, i) => (
+                  <div key={`${o.label}-${i}`} style={{ color: 'var(--text-secondary)' }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{o.label}:</strong> {o.detail}
+                    {o.at && <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}> · {o.at}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {brief.drugCautions.length > 0 && (
+            <div className="p-3 rounded-xl border space-y-1.5" style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-light)' }}>
+              <div className="font-bold uppercase text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                {t('intel.brief_cautions', { defaultValue: 'Medication & Nutrient Timing' })}
+              </div>
+              <ul className="space-y-1 list-disc list-inside" style={{ color: 'var(--text-secondary)' }}>
+                {brief.drugCautions.map((c, i) => (
+                  <li key={i}>{c}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {brief.correlations.length > 0 && (
+            <div className="p-3 rounded-xl border space-y-1.5" style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-light)' }}>
+              <div className="font-bold uppercase text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                {t('intel.brief_correlations', { defaultValue: 'Personal Correlations' })}
+              </div>
+              <div className="space-y-1">
+                {brief.correlations.map((c, i) => (
+                  <div key={`${c.label}-${i}`} style={{ color: 'var(--text-secondary)' }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{c.label}:</strong> {c.delta}
+                    {c.summary ? ` — ${c.summary}` : ''}{c.at ? ` (${c.at})` : ''}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {brief.experiments.length > 0 && (
+            <div className="p-3 rounded-xl border space-y-1.5" style={{ background: 'var(--bg-secondary)', borderColor: 'var(--border-light)' }}>
+              <div className="font-bold uppercase text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                {t('intel.brief_experiments', { defaultValue: 'Self-Experiments' })}
+              </div>
+              <div className="space-y-1">
+                {brief.experiments.map((e, i) => (
+                  <div key={`${e.title}-${i}`} style={{ color: 'var(--text-secondary)' }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{e.title}:</strong> {e.verdict} ({e.deltaText})
+                    {e.startDate ? ` · ${e.startDate}` : ''}
+                  </div>
                 ))}
               </div>
             </div>
