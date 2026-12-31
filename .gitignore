@@ -1,29 +1,64 @@
 # Dependencies
 node_modules/
+.pnp
+.pnp.*
 
 # Build output
-build/
 dist/
+build/
 coverage/
+.vite/
 *.tsbuildinfo
+/server.js
 
-# Logs and local files
+# Logs
 *.log
-.DS_Store
-Thumbs.db
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Environment
-.env*
+# Environment and secrets
+.env
+.env.*
 !.env.example
+*.pem
+*.key
+*.p12
 
-# Editors and tool state
+# Editors and IDE state
 .idea/
 .vscode/
-.aistudio/
-.freebuff/
+*.iml
+*.ipr
+*.iws
 *.swp
-*.tmp
+*.swo
+*~
 
-# Lockfiles other than package-lock.json
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary and backup files
+*.tmp
+*.bak
+*.orig
+*.rej
+.cache/
+.temp/
+
+# Local tool and AI state
+.aistudio/
+.cloud-attachments/
+.freebuff/
+.claude/
+.cursor/
+.opencode/
+
+# Alternate lockfiles (npm is canonical)
 bun.lock
 bun.lockb
+yarn.lock
+pnpm-lock.yaml

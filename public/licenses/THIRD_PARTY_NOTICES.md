@@ -5,9 +5,9 @@ These notices travel with the deployed application. ShareAlike requirements appl
 ## Open3Dmodel skeleton
 
 - Local file: `models/overview-skeleton.glb`
-- Work/source: Open3Dmodel Create, Open Anatomy lineage — https://anatomytool.org/open3dmodel-create
+- Work/source: Open3Dmodel Create, Open Anatomy lineage (https://anatomytool.org/open3dmodel-create)
 - Copyright/attribution: Open3Dmodel contributors / Open Anatomy lineage, as identified by the source project.
-- License: Creative Commons Attribution-ShareAlike 4.0 International — https://creativecommons.org/licenses/by-sa/4.0/legalcode
+- License: Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/legalcode)
 - Deployed license: `licenses/CC-BY-SA-4.0.txt`
 - Derivative changes: Draco geometry optimization and level-of-detail preparation; coordinate registration, scale and placement for this atlas; runtime material/group adaptations; and runtime generation of left-side paired bones by mirroring source nodes marked as right-side.
 - Obligation: redistributions of this asset or its adaptations must preserve attribution and license notices and distribute adaptations under CC BY-SA 4.0, subject to the official legalcode.
@@ -15,9 +15,9 @@ These notices travel with the deployed application. ShareAlike requirements appl
 ## BodyParts3D skin and organs
 
 - Local files: `models/anatomy-skin.glb`, `models/anatomy-organs.glb`
-- Work/source: BodyParts3D version 3.0; mirror — https://github.com/Kevin-Mattheus-Moerman/BodyParts3D; original archive — https://doi.org/10.18908/lsdba.nbdc00837-000
+- Work/source: BodyParts3D version 3.0, mirror https://github.com/Kevin-Mattheus-Moerman/BodyParts3D, original archive https://doi.org/10.18908/lsdba.nbdc00837-000
 - Copyright/attribution: BodyParts3D, © The Database Center for Life Science.
-- License: Creative Commons Attribution-ShareAlike 2.1 Japan — https://creativecommons.org/licenses/by-sa/2.1/jp/legalcode
+- License: Creative Commons Attribution-ShareAlike 2.1 Japan (https://creativecommons.org/licenses/by-sa/2.1/jp/legalcode)
 - Deployed license notice and official-page copy: `licenses/CC-BY-SA-2.1-JP.txt`, `licenses/CC-BY-SA-2.1-JP-legalcode.html`
 - Derivative changes: Draco geometry optimization and level-of-detail preparation; coordinate registration with the skeleton and procedural layers; semantic FMA node grouping; and runtime material, transparency, interaction, and physiological-motion adaptations.
 - Obligation: redistributions of these assets or their adaptations must preserve attribution and license notices and distribute adaptations under the same license, subject to the official Japanese legalcode.
@@ -39,8 +39,8 @@ These notices travel with the deployed application. ShareAlike requirements appl
 ## NIH Human Reference Atlas (Visible Human Female & Male)
 
 - Local files: `models/female/skin-female.glb`, `models/female/uterus.glb`, `models/female/ovary-l.glb`, `models/female/ovary-r.glb`, `models/female/tube-l.glb`, `models/female/tube-r.glb`, `models/female/bladder.glb`, `models/female/mammary-l.glb`, `models/male/prostate.glb`
-- Work/source: NIH Common Fund Human BioMolecular Atlas Program (HuBMAP) / Human Reference Atlas 3D Reference Objects — https://humanatlas.io/3d-reference-library
+- Work/source: NIH Common Fund Human BioMolecular Atlas Program (HuBMAP) / Human Reference Atlas 3D Reference Objects (https://humanatlas.io/3d-reference-library)
 - Attribution: © Human Reference Atlas (HRA), Indiana University / Visible Human Project (National Library of Medicine).
-- License: Creative Commons Attribution 4.0 International (CC BY 4.0) — https://creativecommons.org/licenses/by/4.0/
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 - Derivative changes: Geometry simplification and Draco mesh compression via glTF-Transform for offline browser performance; coordinate registration and scaling with BodyParts3D and Open3Dmodel layers; runtime left/right mirroring for paired mammary glands; and runtime PBR material/transparency adaptations.
 
