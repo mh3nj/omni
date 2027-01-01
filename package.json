@@ -18,7 +18,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/api": "^2.12.4",
     "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^6.1.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "i18next": "^26.5.12",
